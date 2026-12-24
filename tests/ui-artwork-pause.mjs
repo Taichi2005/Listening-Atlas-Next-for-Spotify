@@ -74,6 +74,7 @@ function mock(pictures){
       }
       case 'open_artwork_source':if(args.mbid!==mbid)throw new Error('Invalid source');return null;
       case 'query':{
+        if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return {from:'2025-01-01',to:'2025-12-31'};
         if(view==='timeline'){
 
@@ -103,6 +104,7 @@ try{
   await page.addInitScript(mock,covers);
   await page.goto(url);
   const nav=async name=>{await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();await page.locator('.results-section').waitFor();};
+  const ensureConsent=async()=>{const entry=page.getByRole('button',{name:'画像設定',exact:true});if(await entry.isVisible().catch(()=>false))await entry.click();};
   const buttonOn=()=>page.getByRole('button',{name:'オンラインのジャケット画像を表示',exact:true});
   const buttonOff=()=>page.getByRole('button',{name:'オフにする',exact:true});
   const retry=()=>page.getByRole('button',{name:'再試行',exact:true});
@@ -112,7 +114,7 @@ try{
   const waitForCount=async(label,n)=>{await counts().getByText(label+' '+n,{exact:true}).waitFor();};
   await nav('ランキング');
   assert.equal(await attempts(),0);
-  await buttonOn().click();
+  await ensureConsent();await buttonOn().click();
   await page.getByText(/MusicBrainz 全体の一時的な利用制限（HTTP 503）/).waitFor();
   await waitForCount('実試行エラー',1);await waitForCount('未照会',7);
   assert.equal(await attempts(),1);
@@ -122,10 +124,10 @@ try{
   await page.screenshot({path:out+'/pause-503-ranking-1100-light.png',fullPage:true});
   // A 40-row analysis view is a manual choice, never a page jump or automatic live send.
   await page.getByRole('button',{name:'集計を40件表示',exact:true}).click();
-  await page.getByText('1–12 / 12 件',{exact:true}).waitFor();
+  await page.getByText('1–12 / 12 件',{exact:true}).first().waitFor();
   assert.equal(await attempts(),1);
   await page.getByRole('button',{name:'8件表示に戻す',exact:true}).click();
-  await page.getByText('1–8 / 12 件',{exact:true}).waitFor();
+  await page.getByText('1–8 / 12 件',{exact:true}).first().waitFor();
   assert.equal(await attempts(),1);
   // Date and filter navigation cannot trigger sends while pause remains sticky.
   await nav('再生履歴');await nav('ランキング');
@@ -144,8 +146,8 @@ try{
   assert.equal(await thumb('匿名曲 01','オンライン代表ジャケット').locator('img').getAttribute('src'),covers[1]);
   // Profile B is opted-out; enabling B still cannot resume the shared provider.
   await page.getByLabel('プロファイル',{exact:true}).selectOption('p2');
-  await buttonOn().waitFor();assert.equal(await page.getByRole('button',{name:/オンライン代表ジャケット/}).count(),0);
-  await buttonOn().click();
+  await ensureConsent();await buttonOn().waitFor();assert.equal(await page.getByRole('button',{name:/オンライン代表ジャケット/}).count(),0);
+  await ensureConsent();await buttonOn().click();
   await page.getByText(/アクセスを制限しています（HTTP 429）/).waitFor();
   await waitForCount('未照会',8);
   assert.equal(await attempts(),3);
@@ -169,8 +171,8 @@ try{
   assert.equal(await attempts(),4);
   assert.equal(await thumb('匿名曲 01','オンライン代表ジャケット').locator('img').getAttribute('src'),covers[1]);
   // ON/OFF cannot bypass provider pause. Hand-added artwork remains.
-  await buttonOff().click();await buttonOn().waitFor();await thumb('匿名曲 09','曲個別の画像').waitFor();
-  await buttonOn().click();await page.getByText(/Cover Art Archive の応答待ちが時間切れ/).waitFor();
+  await buttonOff().click();await ensureConsent();await buttonOn().waitFor();await thumb('匿名曲 09','曲個別の画像').waitFor();
+  await ensureConsent();await buttonOn().click();await page.getByText(/Cover Art Archive の応答待ちが時間切れ/).waitFor();
   assert.equal(await attempts(),4);
   // State restore failure: recognized as a separate pause, not 8 HTTP failures.
   await page.waitForTimeout(2800);await page.evaluate(()=>window.__mode='state_error');
@@ -202,5 +204,3 @@ try{
   console.log('PASS pause: 503/global 1 tried +7 deferred; no live lookup across paused scopes, 40/8 views, timeout/429/state error, deadline/explicit resume, cached + manual images, profile isolation, missing/ambiguous, source action and 20 viewport/theme checks; external browser requests 0.');
   await ctx.close();
 }finally{await browser.close();}
-
-

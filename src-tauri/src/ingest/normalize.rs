@@ -88,7 +88,7 @@ pub(super) fn classify(n: &str) -> Option<&'static str> {
         None
     }
 }
-fn wrapped_year(s: &str) -> Option<i64> {
+pub(super) fn wrapped_year(s: &str) -> Option<i64> {
     let t = s.strip_prefix("Wrapped")?;
     if t.len() != 4 {
         return None;
@@ -152,7 +152,10 @@ fn flag(v: &V, k: &str) -> Option<bool> {
     v.get(k)?.as_bool()
 }
 fn plat(v: &V) -> Option<&'static str> {
-    let raw = text(v, "platform")?.to_ascii_lowercase();
+    platform_category(text(v, "platform")?)
+}
+fn platform_category(raw: &str) -> Option<&'static str> {
+    let raw = raw.to_ascii_lowercase();
     Some(if raw.starts_with("android") {
         "android"
     } else if raw.starts_with("ios") || raw.starts_with("iphone") || raw.starts_with("ipad") {
@@ -458,17 +461,28 @@ fn playlists(cx: &Input, v: &V, id: &mut i64) -> R<()> {
     }
     Ok(())
 }
-fn wrapped(cx: &Input, v: &V, year: i64) -> R<()> {
+pub(super) fn valid_wrapped_uri(raw: &str, kind: &str) -> Option<String> {
+    uri(Some(raw), &[kind])
+}
+pub(super) fn wrapped(cx: &Input, v: &V, year: i64) -> R<()> {
     let mut q = sql(cx.db.prepare_cached(
         "INSERT INTO wrapped(year,metric,rank,uri,label,value) VALUES(?,?,?,?,?,?)",
     ))?;
     let mut put =
-        |m: &str, r: Option<i64>, u: Option<String>, l: Option<&str>, n: Option<i64>| -> R<()> {
+        |m: &str, r: Option<i64>, u: Option<String>, l: Option<&str>, n: Option<f64>| -> R<()> {
             check(cx.cancel)?;
             sql(q.execute(params![year, m, r, u, l, n]))?;
             Ok(())
         };
-    let num = |v: &V| v.as_i64().filter(|x| *x >= 0);
+    let integer = |v: &V| {
+        v.as_i64()
+            .filter(|x| (0..=1_000_000_000_000_000).contains(x))
+            .map(|x| x as f64)
+    };
+    let decimal = |v: &V| {
+        v.as_f64()
+            .filter(|x| x.is_finite() && *x >= 0.0 && *x <= 1e12)
+    };
     let mut matched = false;
     for (path, m) in [
         ("/yearlyMetrics/totalMsListened", "total_ms"),
@@ -479,44 +493,167 @@ fn wrapped(cx: &Input, v: &V, year: i64) -> R<()> {
         ("/topArtists/topArtistMsPlayed", "top_artist_ms"),
         ("/party/totalNumListeningDays", "listening_days"),
         ("/party/streakNumListeningDays", "streak_days"),
+        ("/party/totalNumListeningMinutes", "listening_minutes"),
+        ("/party/numArtistsDiscovered", "discovered_artists"),
+        ("/listeningAge/listeningAge", "listening_age"),
+        ("/listeningAge/windowStartYear", "listening_era_start"),
+        ("/topAlbums/topAlbumTimePlayed", "top_album_time"),
+        ("/topArtistRace/totalNumArtists", "artist_race_count"),
     ] {
-        if let Some(n) = v.pointer(path).and_then(num) {
+        if let Some(n) = v.pointer(path).and_then(integer) {
             matched = true;
             put(m, None, None, None, Some(n))?
+        }
+    }
+    // Preserve supplied decimal indicators verbatim; no guessed scale or
+    // conversion of undocumented percentile/ratio codes.
+    for (path, m) in [
+        ("/topArtists/topNPercentileFan", "top_artist_fan_indicator"),
+        ("/clubs/percentInClub", "club_indicator"),
+        ("/party/avgTrackPopularityScore", "avg_popularity"),
+        ("/party/multilinguistRankingScore", "multilingual_score"),
+        ("/party/weightedMsAvgTempo", "avg_tempo"),
+        ("/party/percentListenedExplicit", "explicit_indicator"),
+        ("/party/absoluteChaosRankingScore", "chaos_score"),
+        ("/party/percentListenedNight", "night_indicator"),
+        ("/party/percentListenedTopArtist", "top_artist_indicator"),
+        ("/party/percentChillTracks", "chill_indicator"),
+        ("/party/percentPartyTracks", "party_indicator"),
+    ] {
+        if let Some(n) = v.pointer(path).and_then(decimal) {
+            matched = true;
+            put(m, None, None, None, Some(n))?
+        }
+    }
+    for (path, m) in [
+        ("/clubs/userClub", "club"),
+        ("/clubs/role", "role"),
+        ("/listeningAge/decadePhase", "decade_phase"),
+    ] {
+        if let Some(s) = v
+            .pointer(path)
+            .and_then(V::as_str)
+            .filter(|s| !s.trim().is_empty() && s.len() <= 640 && !s.chars().any(char::is_control))
+        {
+            matched = true;
+            put(m, None, None, Some(s), None)?
         }
     }
     for (path, m, ty) in [
         ("/topArtists/topArtistUris", "top_artist", "artist"),
         ("/topAlbums/topAlbums", "top_album", "album"),
         ("/topTracks/topTracks", "top_track", "track"),
-        ("/topGenres/topGenres", "top_genre", "genre"),
+        ("/topGenres/topGenres", "top_genre", "concept"),
     ] {
         if let Some(a) = v.pointer(path) {
             matched = true;
-            for (i, item) in a.as_array().ok_or_else(bad)?.iter().enumerate() {
+            let a = a.as_array().ok_or_else(bad)?;
+            if a.len() > 100 {
+                return Err(bad());
+            }
+            for (i, item) in a.iter().enumerate() {
                 let rank = Some(i as i64 + 1);
-                if ty == "genre" {
-                    if let Some(l) = item
-                        .as_str()
-                        .filter(|l| l.len() <= 120 && !l.chars().any(char::is_control))
-                    {
-                        put(m, rank, None, Some(l), None)?
-                    }
-                } else if ty == "track" {
-                    if let Some(u) = uri(text(item, "trackUri"), &[ty]) {
-                        put(
-                            m,
-                            rank,
-                            Some(u.clone()),
-                            None,
-                            item.get("count").and_then(num),
-                        )?;
-                        if let Some(n) = item.get("msPlayed").and_then(num) {
-                            put("top_track_ms", rank, Some(u), None, Some(n))?
+                let raw = match ty {
+                    "track" => text(item, "trackUri"),
+                    "concept" => item.as_str().or_else(|| text(item, "genreUri")),
+                    "artist" => item.as_str().or_else(|| text(item, "artistUri")),
+                    _ => item.as_str().or_else(|| text(item, "albumUri")),
+                };
+                let id = uri(raw, &[ty]);
+                let label = match ty {
+                    "track" => text(item, "trackName").or_else(|| text(item, "name")),
+                    "artist" => text(item, "artistName").or_else(|| text(item, "name")),
+                    "album" => text(item, "albumName").or_else(|| text(item, "name")),
+                    _ => text(item, "genreName")
+                        .or_else(|| text(item, "name"))
+                        .or_else(|| {
+                            item.as_str().filter(|s| {
+                                !s.starts_with("spotify:") && !s.chars().all(|c| c.is_ascii_digit())
+                            })
+                        }),
+                }
+                .filter(|s| {
+                    !s.is_empty()
+                        && s.len() <= 640
+                        && !s.chars().any(char::is_control)
+                        && !s.starts_with("spotify:")
+                });
+                // Keep identifiers separate from names: concept ids are not
+                // genre labels. Preserve only the supplied, valid rankings.
+                if id.is_some() || label.is_some() {
+                    put(
+                        m,
+                        rank,
+                        id.clone(),
+                        label,
+                        if ty == "track" {
+                            item.get("count").and_then(integer)
+                        } else {
+                            None
+                        },
+                    )?;
+                    if ty == "track" {
+                        if let Some(n) = item.get("msPlayed").and_then(integer) {
+                            put("top_track_ms", rank, id, None, Some(n))?
                         }
                     }
-                } else if let Some(u) = uri(item.as_str(), &[ty]) {
-                    put(m, rank, Some(u), None, None)?
+                }
+            }
+        }
+    }
+    if let Some(a) = v.pointer("/topArtistRace/topArtists") {
+        let a = a.as_array().ok_or_else(bad)?;
+        if a.len() > 100 {
+            return Err(bad());
+        }
+        for item in a {
+            let Some(id) = uri(text(item, "artistUri"), &["artist"]) else {
+                continue;
+            };
+            let Some(months) = item.get("monthsStats").and_then(V::as_array) else {
+                continue;
+            };
+            if months.len() > 12 {
+                return Err(bad());
+            }
+            let mut seen = std::collections::HashSet::new();
+            for row in months {
+                let Some(month) = text(row, "month").and_then(|m| {
+                    [
+                        "JANUARY",
+                        "FEBRUARY",
+                        "MARCH",
+                        "APRIL",
+                        "MAY",
+                        "JUNE",
+                        "JULY",
+                        "AUGUST",
+                        "SEPTEMBER",
+                        "OCTOBER",
+                        "NOVEMBER",
+                        "DECEMBER",
+                    ]
+                    .iter()
+                    .position(|x| *x == m)
+                }) else {
+                    continue;
+                };
+                if !seen.insert(month) {
+                    return Err(bad());
+                }
+                if let Some(rank) = row
+                    .get("rank")
+                    .and_then(V::as_i64)
+                    .filter(|x| (1..=100).contains(x))
+                {
+                    matched = true;
+                    put(
+                        &format!("artist_month_{:02}", month + 1),
+                        Some(rank),
+                        Some(id.clone()),
+                        None,
+                        None,
+                    )?;
                 }
             }
         }
@@ -565,6 +702,49 @@ fn fixed(s: &str, kind: &str) -> &'static str {
         _ => "other",
     }
 }
+/// Explicit Daylist dictionaries can supply a same-year concept-name candidate.
+/// They remain recommendation context, never an authoritative Wrapped label.
+fn daylist_concepts(cx: &Input, v: &V, t: i64) -> R<()> {
+    let Some(year) = DateTime::from_timestamp(t, 0)
+        .and_then(|d| d.checked_add_signed(chrono::Duration::hours(9)))
+        .map(|d| d.year())
+    else {
+        return Ok(());
+    };
+    let mut q = sql(cx
+        .db
+        .prepare_cached("INSERT OR IGNORE INTO wrapped_concepts(year,uri,term) VALUES(?,?,?)"))?;
+    for (ids, terms) in [
+        ("message_title_concepts", "message_title_terms"),
+        ("message_description_concepts", "message_description_terms"),
+        (
+            "message_recsplanation_concepts",
+            "message_recsplanation_terms",
+        ),
+    ] {
+        let (Some(ids), Some(terms)) = (
+            v.get(ids).and_then(V::as_array),
+            v.get(terms).and_then(V::as_array),
+        ) else {
+            continue;
+        };
+        if ids.len() != terms.len() || ids.len() > 1000 {
+            continue;
+        }
+        for (raw, term) in ids.iter().zip(terms) {
+            check(cx.cancel)?;
+            if let (Some(u), Some(term)) = (
+                uri(raw.as_str(), &["concept"]),
+                term.as_str().map(str::trim).filter(|s| {
+                    !s.is_empty() && s.chars().count() <= 120 && !s.chars().any(char::is_control)
+                }),
+            ) {
+                sql(q.execute(params![year, u, term]))?;
+            }
+        }
+    }
+    Ok(())
+}
 fn technical(cx: &Input, v: &V, eid: i64) -> R<()> {
     let kind = tech_name(stem(cx.name).ok_or_else(bad)?);
     let t = text(v, "timestamp_utc")
@@ -584,6 +764,9 @@ fn technical(cx: &Input, v: &V, eid: i64) -> R<()> {
         _ => None,
     };
     if let Some((channel, key)) = rec {
+        if channel == "daylist" {
+            daylist_concepts(cx, v, t)?;
+        }
         let mut q = sql(cx
             .db
             .prepare_cached("INSERT INTO recommendations(ts,channel,uri) VALUES(?,?,?)"))?;
@@ -625,6 +808,9 @@ fn technical(cx: &Input, v: &V, eid: i64) -> R<()> {
         Ok(())
     };
     put("event", Some(1), None)?;
+    if let Some(os) = text(v, "context_os_name").and_then(platform_category) {
+        put("platform", None, Some(os))?;
+    }
     let metrics: &[(&str, &str, i64, i64)] = match kind {
         "AudioFileSelection" => &[
             ("message_bitrate", "bitrate_bps", 1, 100_000_000),
@@ -660,6 +846,32 @@ fn technical(cx: &Input, v: &V, eid: i64) -> R<()> {
             ("message_bytes_from_cdn", "cdn_bytes", 0, 1_i64 << 48),
             ("message_bytes_from_cache", "cache_bytes", 0, 1_i64 << 48),
             ("message_bytes_from_ap", "ap_bytes", 0, 1_i64 << 48),
+            ("message_bytes_from_wifi", "wifi_bytes", 0, 1_i64 << 48),
+            (
+                "message_bytes_from_carrier",
+                "carrier_bytes",
+                0,
+                1_i64 << 48,
+            ),
+            (
+                "message_bytes_from_ethernet",
+                "ethernet_bytes",
+                0,
+                1_i64 << 48,
+            ),
+            (
+                "message_bytes_from_unknown",
+                "unknown_bytes",
+                0,
+                1_i64 << 48,
+            ),
+            ("message_total_time", "download_ms", 0, 604_800_000),
+            (
+                "message_storage_resolve_latency",
+                "cdn_resolve_ms",
+                0,
+                604_800_000,
+            ),
         ],
         "ConnectTransferResult" => &[("message_duration", "transfer_ms", 0, 604_800_000)],
         "AudioResolve" => &[("message_latency_ms", "resolve_ms", 0, 604_800_000)],

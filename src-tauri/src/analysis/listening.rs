@@ -6,7 +6,13 @@ use rusqlite::{
 };
 use serde_json::{json, Map, Value};
 
+mod detail;
 mod timeline;
+mod wrapped;
+
+pub(super) fn augment(c: &Connection, view: &str, o: &Value, result: &mut Value) -> Out<()> {
+    detail::augment(c, view, o, result)
+}
 
 const BASE_NOTE: &str =
     "長期履歴があれば長期だけを使用し、通常履歴とは足し合わせません。日付は日本時間です。";
@@ -178,6 +184,28 @@ fn records(c: &Connection, sql: &str, args: &[Sql]) -> Out<Vec<Value>> {
         .map_err(err)?;
     Ok(rows)
 }
+// Use a single real history row for a URI-group's displayed metadata,
+// not independent MIN values which could fabricate an artist/album pairing.
+fn representative(c: &Connection, row: &mut Value) -> Out<()> {
+    if let Some(id) = row["representativeId"].as_i64() {
+        if let Some(actual) = records(
+            c,
+            "SELECT title,artist,album FROM history WHERE id=?1 LIMIT 1",
+            &[id.into()],
+        )?
+        .into_iter()
+        .next()
+        {
+            for k in ["title", "artist", "album"] {
+                row[k] = actual[k].clone();
+            }
+        }
+    }
+    if let Some(m) = row.as_object_mut() {
+        m.remove("representativeId");
+    }
+    Ok(())
+}
 fn cell(c: &Connection, sql: &str, args: &[Sql]) -> Out<i64> {
     c.query_row(sql, params_from_iter(args), |r| r.get(0))
         .map_err(err)
@@ -222,6 +250,12 @@ pub(super) fn query(c: &Connection, view: &str, o: &Value) -> Out<Value> {
     if view == "timeline" {
         return timeline::query(c, o);
     }
+    if matches!(
+        view,
+        "play_detail" | "track_detail" | "artist_detail" | "album_detail"
+    ) {
+        return detail::query(c, view, o);
+    }
     let p = Page::new(o)?;
     match view {
         "overview" => overview(c, o, &p),
@@ -230,6 +264,7 @@ pub(super) fn query(c: &Connection, view: &str, o: &Value) -> Out<Value> {
         "library" => library(c, o, &p),
         "playlists" => playlists(c, o, &p),
         "wrapped" => wrapped(c, o, &p),
+        "year_review" => wrapped::query(c, o, &p),
         _ => Err("未対応の画面です。".into()),
     }
 }
@@ -316,7 +351,7 @@ fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     } else {
         String::new()
     };
-    let body=format!("SELECT {key} entity,{fields},CASE WHEN min(media)=max(media) THEN min(media) END artworkMedia,count(*) plays,sum(ms) ms,count(DISTINCT date(ts,'unixepoch','+9 hours')) days,max(count(DISTINCT date(ts,'unixepoch','+9 hours'))-1,0) revisits FROM history{} GROUP BY entity{having}",f.sql());
+    let body=format!("SELECT {key} entity,{fields},CASE WHEN min(media)=max(media) THEN min(media) END artworkMedia,max(id) representativeId,count(DISTINCT printf('%Q|%Q|%Q',title,artist,album)) metadataVariants,count(*) plays,count(CASE WHEN ms>=30000 THEN 1 END) plays30,sum(ms) ms,count(DISTINCT date(ts,'unixepoch','+9 hours')) days,max(count(DISTINCT date(ts,'unixepoch','+9 hours'))-1,0) revisits FROM history{} GROUP BY entity{having}",f.sql());
     let total = cell(
         c,
         &format!(
@@ -339,9 +374,15 @@ fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
         &f.args,
     )?;
     for (i, row) in rows.iter_mut().enumerate() {
+        if group == "track" {
+            representative(c, row)?;
+        } else if let Some(m) = row.as_object_mut() {
+            m.remove("representativeId");
+            m.remove("metadataVariants");
+        }
         row["rank"] = json!(p.offset + i as i64 + 1);
     }
-    Ok(p.result("rankings",&[("rank","順位","number"),("title",label,"text"),("artist","名義","text"),("plays","再生","number"),("ms","再生時間","duration"),("days","再生日数","number"),("revisits","再訪日数","number")],rows,total,vec![stat("ランキング対象",json!(total),"組")],&format!("{BASE_NOTE} 時間が0msを超える記録が対象。再訪は期間内の異なる再生日数から初日を除いた数です。作品はURI優先。URIなしは種類・作品名・名義・アルバムの一致で集計します。名義は同名を区別できず、アルバムは名義と組み合わせます。検索しても該当項目の期間内合計は変わりません。")))
+    Ok(p.result("rankings",&[("rank","順位","number"),("title",label,"text"),("artist","名義","text"),("plays","再生","number"),("plays30","30秒以上","number"),("ms","再生時間","duration"),("days","再生日数","number"),("revisits","再訪日数","number")],rows,total,vec![stat("ランキング対象",json!(total),"組")],&format!("{BASE_NOTE} 時間が0msを超える記録が対象。再訪は期間内の異なる再生日数から初日を除いた数です。作品はURI優先。同一URIの表記が複数あれば、代表には実際の同一行の名称を使います。URIなしは種類・作品名・名義・アルバムの一致で集計します。名義は同名を区別できず、アルバムは名義と組み合わせます。検索しても該当項目の期間内合計は変わりません。")))
 }
 fn library(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     let mut f = Filters::default();
@@ -521,8 +562,30 @@ fn wrapped(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     let mut rows=records(c,&format!("{core} SELECT year,metric,rank,uri,name,value,nameSource{pagebase} ORDER BY year DESC,metric,(rank IS NULL),rank,rid{}",p.suffix()),&f.args)?;
     for row in &mut rows {
         let (name, unit) = wrapped_metric(row["metric"].as_str().unwrap_or(""));
+        // Older profiles stored a concept URI in the label column. It
+        // identifies an official item, but is never a provided genre name.
+        let concept = if row["metric"] == "top_genre" {
+            [row["uri"].as_str(), row["name"].as_str()]
+                .into_iter()
+                .flatten()
+                .find(|x| {
+                    x.strip_prefix("spotify:concept:").is_some_and(|id| {
+                        id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                })
+                .map(str::to_owned)
+        } else {
+            None
+        };
+        if let Some(id) = concept {
+            row["identifier"] = json!(id);
+            row["uri"] = json!(id);
+            row["name"] = Value::Null;
+            row["nameSource"] = json!("identifier");
+        }
         let source = row["nameSource"].as_str().unwrap_or("");
         row["evidence"] = json!(match source {
+            "identifier" => "公式Wrappedに概念IDのみ（名称未提供）",
             "official" => "公式Wrappedに名称あり",
             "local" => "公式WrappedのURIと取込データの名称が一致",
             "ambiguous" => "公式Wrapped（同一URIに複数名称、名前は不明）",

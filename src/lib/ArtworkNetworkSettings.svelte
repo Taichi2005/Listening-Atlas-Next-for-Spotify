@@ -25,6 +25,7 @@
   export let onRetry:()=>void;
   export let onWide:(value:boolean)=>void;
   let now=Date.now();
+  let consentOpen=false;
   onMount(()=>{const timer=setInterval(()=>now=Date.now(),1000);return()=>clearInterval(timer);});
   $: remaining=pause?Math.max(0,pause.retryAt-now):0;
   $: canRetry=activePage&&!wide&&!busy&&!resuming&&!saving&&!loading&&remaining===0&&(failures>0||deferred>0||!!checkError);
@@ -34,11 +35,11 @@
     <div class="art-network-label"><span class="art-network-symbol"><Icon name="music" size={18}/></span><div><strong>オンラインジャケット画像</strong><span class="subtle">{loading?'設定確認中':enabled?'オン · プロファイル別':'オフ · プロファイル別'}</span></div></div>
     {#if retryOff}<button class="outline-button compact" disabled={saving||loading} onclick={()=>onToggle(false)}>オフ設定を再保存</button>
     {:else if enabled}<button class="outline-button compact" disabled={saving||loading} onclick={()=>onToggle(false)}>オフにする</button>
-    {:else}<button class="primary-button compact" disabled={saving||loading} onclick={()=>onToggle(true)}>オンラインのジャケット画像を表示</button>{/if}
+    {:else}<button class="outline-button compact" aria-expanded={consentOpen} disabled={saving||loading} onclick={()=>consentOpen=!consentOpen}>{consentOpen?'画像設定を閉じる':'画像設定'}</button>{/if}
   </div>
-  {#if !enabled}
-    <p class="art-network-text">オンにすると、表示ページ内の確定したアーティスト名とアルバム名を MusicBrainz に、照合した作品IDを Cover Art Archive / Internet Archive に送って、代表ジャケットを自動表示します。プロフィール名・全履歴・Spotify ID・音源は送信しません。通信元IPは接続先に伝わります。外部画像には権利者があり、照合が不確かな場合は表示しません。オフにすると自動画像の表示・取得を停止し、キャッシュを削除します（手動画像は残ります）。</p>
-  {:else}
+  {#if !enabled&&consentOpen}
+    <p class="art-network-text">オンにすると、表示ページ内の確定したアーティスト名とアルバム名を MusicBrainz に、照合した作品IDを Cover Art Archive / Internet Archive に送って、代表ジャケットを自動表示します。プロフィール名・全履歴・Spotify ID・音源は送信しません。通信元IPは接続先に伝わります。外部画像には権利者があり、照合が不確かな場合は表示しません。オフにすると自動画像の表示・取得を停止し、キャッシュを削除します（手動画像は残ります）。</p><button class="primary-button compact consent-confirm" disabled={saving||loading} onclick={()=>{consentOpen=false;onToggle(true);}}>オンラインのジャケット画像を表示</button>
+  {:else if enabled}
     <div class="art-network-status" role="status">
       {#if activePage}
         <span>{wide?'1ページ最大40件 · 集計優先（画像の新規照会なし）':'1ページ最大8件 · 順次取得'}</span>
@@ -73,5 +74,3 @@
   {/if}
   {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 </section>
-
-

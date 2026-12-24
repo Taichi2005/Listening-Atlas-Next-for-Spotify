@@ -15,6 +15,11 @@
 //! strings. The import stores no ZIP paths, unfiltered JSON, or extracted files.
 mod archive;
 mod normalize;
+pub(crate) mod wrapped_notes;
+mod wrapped_refresh;
+pub(crate) use wrapped_refresh::refresh_wrapped;
+mod technical_refresh;
+pub(crate) use technical_refresh::refresh_technical;
 #[cfg(test)]
 mod tests;
 use rusqlite::{params, Connection};
@@ -36,6 +41,7 @@ fn check(c: &AtomicBool) -> R<()> {
     }
 }
 pub fn init(c: &Connection) -> R<()> {
+    wrapped_notes::init(c)?;
     sql(c.execute_batch("
  CREATE TABLE IF NOT EXISTS sources(kind TEXT PRIMARY KEY CHECK(kind IN('account','technical','extended')));
  CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY,source TEXT NOT NULL,ts INTEGER NOT NULL,ms INTEGER,media TEXT NOT NULL,uri TEXT,title TEXT,artist TEXT,album TEXT,skipped INTEGER,shuffle INTEGER,offline INTEGER,platform TEXT,reason_start TEXT,reason_end TEXT);
@@ -47,6 +53,7 @@ pub fn init(c: &Connection) -> R<()> {
  CREATE TABLE IF NOT EXISTS playlist_items(list_id INTEGER NOT NULL,uri TEXT,title TEXT,artist TEXT,album TEXT,added_date TEXT);
  CREATE INDEX IF NOT EXISTS playlist_uri ON playlist_items(uri);
  CREATE TABLE IF NOT EXISTS wrapped(year INTEGER NOT NULL,metric TEXT NOT NULL,rank INTEGER,uri TEXT,label TEXT,value REAL);
+ CREATE TABLE IF NOT EXISTS wrapped_concepts(year INTEGER NOT NULL,uri TEXT NOT NULL,term TEXT NOT NULL,PRIMARY KEY(year,uri,term));
  CREATE TABLE IF NOT EXISTS recommendations(id INTEGER PRIMARY KEY,ts INTEGER NOT NULL,channel TEXT NOT NULL,uri TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS rec_time ON recommendations(ts,uri);
  CREATE TABLE IF NOT EXISTS tech(id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL,ts INTEGER NOT NULL,kind TEXT NOT NULL,uri TEXT,metric TEXT NOT NULL,value REAL,category TEXT);

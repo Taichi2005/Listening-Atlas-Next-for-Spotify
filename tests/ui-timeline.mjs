@@ -62,6 +62,7 @@ function mock(){
       case 'online_artwork_pause':case 'online_artwork_resume':case 'cancel_online_artwork':return null;
       case 'artwork_lookup':return {items:args.keys.map(key=>({key,source:null,data:null}))};
       case 'query':{
+        if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return opts.scope==='technical'?{from:'2025-01-01',to:'2025-03-31'}:base;
         if(view==='timeline'){
           if(opts.rangeFrom&&opts.rangeFrom===window.__delayRange)await new Promise(r=>setTimeout(r,window.__delayMs));
@@ -182,10 +183,10 @@ try{
   await page.getByRole('button',{name:'次へ',exact:true}).click();
   await page.getByText(/明細ページを更新中/).waitFor();
   assert.ok(await oldChart.evaluate(el=>el.isConnected),'technical chart must remain in DOM during paging');
-  await page.getByText('41–45 / 45 件',{exact:true}).waitFor();
+  await page.getByText('41–45 / 45 件',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'遅延・エラー',exact:true}).click();
   await page.getByRole('heading',{name:'転送時間の推移',exact:true}).waitFor();
-  await page.getByRole('heading',{name:'再生エラー・途切れの推移',exact:true}).waitFor();
+  await page.getByRole('button',{name:'2図を比較',exact:true}).click();await page.getByRole('heading',{name:'再生エラー・途切れの推移',exact:true}).waitFor();
   await page.locator('#tech-grain').selectOption('month');
   await page.waitForFunction(()=>window.__timelineCalls.some(c=>c.cmd==='query'&&c.args.view==='technical'&&c.args.opts.section==='quality'&&c.args.opts.grain==='month'));
   await page.getByRole('heading',{name:'転送時間の推移',exact:true}).waitFor();
@@ -198,7 +199,7 @@ try{
   await page.getByRole('button',{name:'同名合成曲 の履歴で絞る',exact:true}).first().click();
   await heading('再生履歴').waitFor();await page.getByText(/同名合成曲（曲ID完全一致）/).waitFor();
   await page.waitForFunction(()=>window.__timelineCalls.some(c=>c.cmd==='query'&&c.args.view==='history'&&c.args.opts.uri==='spotify:track:'+'Z'.repeat(21)+'1'));
-  await page.getByText('1–1 / 1 件',{exact:true}).waitFor();
+  await page.getByText('1–1 / 1 件',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'元の画面・条件へ',exact:true}).click();
   await heading('ランキング').waitFor();assert.equal(await page.locator('#date-to').inputValue(),'2025-12-31');
   await page.getByRole('button',{name:'履歴で検索',exact:true}).click();
@@ -222,4 +223,3 @@ try{
   console.log('PASS timeline: real slider pointer drag month→week→day, canonical dates/resizing/themes, actual bar drill + keyboard alternative, leap Feb totals, partial month, race, last recorded coverage, independent technical charts/paging, URI history return and 20 viewport/theme checks; no external browser requests or page errors.');
   await ctx.close();
 }finally{await browser.close();}
-

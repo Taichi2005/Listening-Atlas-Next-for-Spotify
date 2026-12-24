@@ -9,7 +9,7 @@ export interface Bucket extends DayRange {
   status:BucketStatus;partialCoverage?:boolean;
 }
 export interface TimelineResult {
-  view:'timeline';domain:DayRange|null;range:DayRange|null;coverage:DayRange|null;grain:ResolvedGrain;
+  topTrack?:import('./model').Row|null;topArtist?:import('./model').Row|null;coverageSources?:{source:string;firstAt:string|null;lastAt:string|null;events:number;selectedEvents:number}[]; view:'timeline';domain:DayRange|null;range:DayRange|null;coverage:DayRange|null;grain:ResolvedGrain;
   rail:Bucket[];rows:Bucket[];summary:Summary[];columns:Column[];note:string;
 }
 export const DAY=86_400_000;
@@ -50,5 +50,3 @@ export function preciseDuration(ms:number|null):string{
 export function bucketLines(row:Bucket):string{
   return [rangeText(row),`再生時間: ${row.ms===null?(row.status==='empty'?'記録なし':row.status==='outside'?'観測範囲外':'時間不明'):preciseDuration(row.ms)+'（'+number(row.ms)+' ms）'}`,`再生回数: ${number(row.plays)} 回 / 履歴: ${number(row.events)} 件`,`時間不明 ${number(row.missing)} 件 / 0ms ${number(row.zero)} 件`,bucketLabel(row)].join('\n');
 }
-
-

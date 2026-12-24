@@ -37,6 +37,7 @@ function installMock(initialEmpty) {
       case 'open_track':return null;
       case 'query':{
         const {view,opts}=payload;
+        if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return imported?{from:'2025-01-01',to:'2025-12-31'}:{from:null,to:null};
         if(view==='timeline'){
           if(!imported)return {view:'timeline',domain:null,coverage:null,range:null,grain:'month',rail:[],rows:[],summary:[],columns:[],note:'合成データのみ'};
@@ -127,9 +128,9 @@ try {
   await page.setViewportSize({width:1100,height:800});
   await nav(page,'ランキング');
   await page.getByRole('button',{name:'次へ',exact:true}).click();
-  await page.getByText('41–55 / 55 件',{exact:true}).waitFor();
+  await page.getByText('41–55 / 55 件',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'前へ',exact:true}).click();
-  await page.getByText('1–40 / 55 件',{exact:true}).waitFor();
+  await page.getByText('1–40 / 55 件',{exact:true}).first().waitFor();
   await page.getByLabel('種別',{exact:true}).selectOption('music');
   await page.waitForFunction(()=>window.__atlasCalls.some(c=>c.cmd==='query'&&c.payload.view==='rankings'&&c.payload.opts.media==='music'));
   await page.getByRole('button',{name:'30日',exact:true}).click();
@@ -143,7 +144,7 @@ try {
   await page.getByText('プレイリスト 1',{exact:true}).waitFor();
   await page.getByRole('button',{name:'一覧に戻る'}).click();
   await nav(page,'年ごとの振り返り');await page.getByLabel('年（JST）').selectOption('2024');
-  await page.waitForFunction(()=>window.__atlasCalls.some(c=>c.cmd==='query'&&c.payload.view==='wrapped'&&c.payload.opts.year===2024));
+  await page.waitForFunction(()=>window.__atlasCalls.some(c=>c.cmd==='query'&&c.payload.view==='year_review'&&c.payload.opts.year===2024));
   await nav(page,'技術データ');await page.getByRole('button',{name:'時間推移'}).click();
   await page.locator('.technical-plot').waitFor();
   await page.getByLabel('指標',{exact:true}).selectOption('wifi_bps');
@@ -176,7 +177,3 @@ try {
   assert.deepEqual(external,[]);
   console.log('PASS: 8 views × 5 widths × 2 themes (80 checks), paging, media, period, link, local search, playlist, Wrapped, technical, marking, profile creation, import cancel/complete. No page errors or external requests.');
 } finally {await browser.close();}
-
-
-
-

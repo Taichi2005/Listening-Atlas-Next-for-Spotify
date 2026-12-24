@@ -3,6 +3,8 @@ use chrono::{Datelike, Days, NaiveDate};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+mod distributions;
+use distributions::Distributions;
 
 pub(super) type Answer = Result<Value, String>;
 pub(super) fn failure(_: rusqlite::Error) -> String {
@@ -174,7 +176,69 @@ const SPECS: &[Spec] = &[
         "bytes",
         true,
     ),
-    s("ap_bytes", "AP 取得量", DOWNLOAD, "B", 1., "bytes", true),
+    s(
+        "ap_bytes",
+        "Spotify AP 取得量",
+        DOWNLOAD,
+        "B",
+        1.,
+        "bytes",
+        true,
+    ),
+    s(
+        "wifi_bytes",
+        "Wi-Fi 回線での取得量",
+        DOWNLOAD,
+        "B",
+        1.,
+        "bytes",
+        true,
+    ),
+    s(
+        "carrier_bytes",
+        "モバイル回線での取得量",
+        DOWNLOAD,
+        "B",
+        1.,
+        "bytes",
+        true,
+    ),
+    s(
+        "ethernet_bytes",
+        "有線回線での取得量",
+        DOWNLOAD,
+        "B",
+        1.,
+        "bytes",
+        true,
+    ),
+    s(
+        "unknown_bytes",
+        "不明回線での取得量",
+        DOWNLOAD,
+        "B",
+        1.,
+        "bytes",
+        true,
+    ),
+    s(
+        "download_ms",
+        "ダウンロード総所要時間",
+        DOWNLOAD,
+        "ms",
+        1.,
+        "latency",
+        true,
+    ),
+    s(
+        "cdn_resolve_ms",
+        "CDN URL解決所要時間",
+        DOWNLOAD,
+        "ms",
+        1.,
+        "latency",
+        true,
+    ),
     s(
         "transfer_ms",
         "機器間転送の所要時間",
@@ -296,6 +360,7 @@ struct Data {
     periods: BTreeMap<(Option<NaiveDate>, &'static str), (u64, Stat)>,
     ranges: BTreeMap<String, DateRange>,
     classes: BTreeMap<(&'static str, &'static str), u64>,
+    distributions: Distributions,
 }
 struct Event {
     date: Option<NaiveDate>,
@@ -308,6 +373,7 @@ impl Data {
     fn consume(&mut self, e: Event, trend: bool, grain: Grain) {
         *self.sources.entry(e.kind.clone()).or_default() += 1;
         self.ranges.entry(e.kind.clone()).or_default().add(e.date);
+        self.distributions.add_event(&e, grain);
         for sp in SPECS.iter().filter(|sp| sp.kind == e.kind) {
             let n = e
                 .nums
@@ -315,6 +381,10 @@ impl Data {
                 .copied()
                 .filter(|n| {
                     n.is_finite()
+                        && n.fract() == 0.
+                        && (sp.group != "bitrate" && sp.group != "network" || *n <= 100_000_000.)
+                        && (sp.group != "bytes" || *n <= (1_u64 << 48) as f64)
+                        && (sp.group != "latency" || *n <= 604_800_000.)
                         && (*n > 0. || (sp.allow_zero && *n == 0.))
                         && (sp.group != "flag" || *n == 0. || *n == 1.)
                         && (sp.group != "event" || *n == 1.)
@@ -428,14 +498,14 @@ impl DateRange {
         json!({"observedFrom":self.first.map(|d|d.to_string()),"observedTo":self.last.map(|d|d.to_string())})
     }
 }
-const ALL_KINDS:&str="'AudioFileSelection','AudioStreamingSettingsReport','Download','AudioRouteSegmentEnd','ConnectionInfo','ConnectTransferResult','AudioResolve','Stutter','PlaybackError','PlaybackRetry'";
+const ALL_KINDS:&str="'AudioFileSelection','AudioStreamingSettingsReport','Download','AudioRouteSegmentEnd','ConnectionInfo','ConnectTransferResult','AudioResolve','Stutter','PlaybackError','PlaybackRetry','Download'";
 fn kinds(section: &str, selected: Option<&Spec>) -> String {
     match section {
         "network" => format!("'{SETTINGS}','{DOWNLOAD}'"),
         "routes" => "'AudioRouteSegmentEnd'".into(),
         "devices" => "'ConnectionInfo','ConnectTransferResult'".into(),
         "quality" => {
-            "'ConnectTransferResult','AudioResolve','Stutter','PlaybackError','PlaybackRetry'"
+            "'ConnectTransferResult','AudioResolve','Stutter','PlaybackError','PlaybackRetry','Download'"
                 .into()
         }
         "series" if selected.is_some() => format!("'{}'", selected.unwrap().kind),
@@ -499,6 +569,10 @@ fn read(
     let (lo, hi) = window(lo, hi);
     let mut rows = stmt.query(params![lo, hi]).map_err(failure)?;
     let mut d = Data::default();
+    if kinds(section, selected).contains(FILE) {
+        d.distributions =
+            Distributions::with_rates(distributions::top_rates(c, lo, hi).map_err(failure)?);
+    }
     let mut last: Option<Event> = None;
     while let Some(row) = rows.next().map_err(failure)? {
         let id: i64 = row.get(0).map_err(failure)?;
@@ -709,6 +783,13 @@ const FILE_KEYS: &[&str] = &["bitrate_bps", "target_bitrate_bps"];
 const WIFI_KEYS: &[&str] = &["wifi_bps", "selected_wifi_bps"];
 const MOBILE_KEYS: &[&str] = &["cellular_bps", "selected_cellular_bps"];
 const DOWNLOAD_KEYS: &[&str] = &["cdn_bytes", "cache_bytes", "ap_bytes"];
+const NETWORK_BYTES_KEYS: &[&str] = &[
+    "wifi_bytes",
+    "carrier_bytes",
+    "ethernet_bytes",
+    "unknown_bytes",
+];
+const DOWNLOAD_LATENCY_KEYS: &[&str] = &["download_ms", "cdn_resolve_ms"];
 const LATENCY_KEYS: &[&str] = &["resolve_ms", "transfer_ms"];
 const INCIDENT_KEYS: &[&str] = &["stutter", "playback_error", "retry", "fatal"];
 const FILE_NOTE:&str="ファイル選択イベントごとの平均。選択ファイルと希望・目標は別記録です。再生中の実測速度・聴感の評価ではありません。";
@@ -717,6 +798,49 @@ const CAT_NOTE:&str="分類別の記録件数です。共通の対象件数・�
 fn chart_range(d: &Data, k: &str) -> DateRange {
     d.ranges.get(k).copied().unwrap_or_default()
 }
+
+const BPS_DIST_NOTE:&str="ファイル選択時のビットレート記録（選択ファイル値と希望・目標を区別、bpsをkbpsへ換算）を集計します。指定期間の選択・目標の合算頻度上位6値を固定し、残りはその他。再生中の実測速度や可聴音質の判定ではありません。";
+fn push_file_composition(
+    d: &Data,
+    grain: Grain,
+    metric: &str,
+    push: &mut impl FnMut(Option<Value>),
+) {
+    if let Some(dist) = d.distributions.get(metric) {
+        let (id, title) = if metric == "target_bitrate_bps" {
+            (
+                "file-target-composition",
+                "希望・目標ビットレートの構成推移",
+            )
+        } else {
+            ("file-composition", "選択ファイルのビットレート構成推移")
+        };
+        push(dist.time(metric, id, title, grain, BPS_DIST_NOTE));
+    }
+    push(d.distributions.compare_rates());
+    if let Some(file) = d.distributions.get("bitrate_bps") {
+        push(file.by_platform(
+            "bitrate_bps",
+            "file-platform-composition",
+            "技術OS別の選択ビットレート構成",
+            BPS_DIST_NOTE,
+        ));
+    }
+}
+fn push_dist(
+    d: &Data,
+    key: &str,
+    id: &str,
+    title: &str,
+    grain: Grain,
+    note: &str,
+    push: &mut impl FnMut(Option<Value>),
+) {
+    if let Some(dist) = d.distributions.get(key) {
+        push(dist.time(key, id, title, grain, note))
+    }
+}
+
 pub fn query(c: &Connection, o: &Value) -> Answer {
     let section = match o.get("section") {
         None | Some(Value::Null) => "metrics",
@@ -741,7 +865,7 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
         None
     };
     let (lo, hi) = bounds(o)?;
-    let d = read(
+    let mut d = read(
         c,
         lo,
         hi,
@@ -783,6 +907,14 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 r["period"] = json!(label);
                 r["month"] = json!(label);
                 rows.push(r);
+            }
+            if selected.is_none() || selected.is_some_and(|sp| FILE_KEYS.contains(&sp.key)) {
+                push_file_composition(
+                    &d,
+                    grain,
+                    selected.map_or("bitrate_bps", |sp| sp.key),
+                    &mut push,
+                );
             }
             match selected.map(|sp| sp.key) {
                 None => {
@@ -844,7 +976,7 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 Some(k) => {
                     let sp = spec(k).unwrap();
                     let note=match sp.group{
-                    "bytes"=>"各期間にログの値があるDownloadイベントの取得量合計。実回線の特定や全通信量の推計ではありません。",
+                    "bytes"=>"各期間にログの値があるDownloadイベントの取得量合計。経路別と回線別は別の分類軸で、全通信量・実効速度を推計しません。",
                     "event"|"flag"=>"記録された報告件数または有効な重大フラグの合計。報告がないことを障害ゼロとはみなしません。",
                     _=>"ログに記録された所要時間のイベント平均。遅延の原因は分かりません。"
                 };
@@ -865,6 +997,24 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 }
             }
             rows.extend(classes(&d, section));
+            push_dist(
+                &d,
+                "wifi_mode",
+                "wifi-mode-composition",
+                "Wi-Fi設定モードの構成推移",
+                grain,
+                "回線設定レポートのモード。自動・未設定は固定選択値とは別です。",
+                &mut push,
+            );
+            push_dist(
+                &d,
+                "cellular_mode",
+                "mobile-mode-composition",
+                "モバイル設定モードの構成推移",
+                grain,
+                "回線設定レポートのモード。自動・未設定は固定選択値とは別です。",
+                &mut push,
+            );
             push(bar(
                 &d,
                 &[
@@ -879,7 +1029,13 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 1.,
                 SETTINGS_NOTE,
             ));
-            push(bar(&d,DOWNLOAD_KEYS,"download","Downloadの経路別取得量","MiB",1048576.,"記録の合計。1 MiB=1,048,576 B。値の欠測があれば一部取得イベントだけの合計です。回線の種別や全通信量は分かりません。"));
+            push(bar(&d,DOWNLOAD_KEYS,"download","Downloadの経路別取得量","MiB",1048576.,"記録の合計。1 MiB=1,048,576 B。欠測があれば一部の取得イベントだけの合計です。Spotify APはSpotifyのアクセスポイントで、Wi-Fiのアクセスポイントを指しません。経路別の値を回線別と同一視しません。"));
+            if NETWORK_BYTES_KEYS
+                .iter()
+                .any(|k| total(&d, spec(k).unwrap()).1.present > 0)
+            {
+                push(bar(&d,NETWORK_BYTES_KEYS,"download-network","Downloadの回線別取得量","MiB",1048576.,"各回線の取得バイトフィールドの記録合計（1 MiB=1,048,576 B）。未記録は0にしません。CDN・キャッシュ等とは別の分類軸なので足し合わせません。"));
+            }
             push(category_chart(
                 &rows,
                 "wifi_mode",
@@ -896,11 +1052,28 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 CAT_NOTE,
                 chart_range(&d, SETTINGS),
             ));
-            "Wi-Fi・モバイルは別々の設定項目です。Downloadの経路別バイト数を回線別取得量とはみなしません。実測0 Bは有効。自動・未設定を0 kbpsとして平均しません。"
+            "Wi-Fi・モバイルは別々の設定項目です。Downloadの回線別取得量は各回線の記録値を使用し、経路別の取得量と混同・合算しません。旧形式等で回線別の項目が未記録なら回線別図は表示しません。実測0 Bは有効。自動・未設定を0 kbpsとして平均しません。"
         }
         "routes" => {
             cols = CATCOLS.to_vec();
             rows = classes(&d, section);
+            push_dist(
+                &d,
+                "route",
+                "route-composition",
+                "出力経路の構成推移",
+                grain,
+                "出力区間終了ログの経路分類の件数構成。利用時間・機器台数ではありません。",
+                &mut push,
+            );
+            if let Some(dist) = d.distributions.get("route") {
+                push(dist.by_platform(
+                    "route",
+                    "route-platform-composition",
+                    "技術OS別の出力経路構成",
+                    "出力区間終了ログの分類件数。",
+                ));
+            }
             push(category_chart(
                 &rows,
                 "route",
@@ -915,7 +1088,7 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
             cols = CATCOLS.to_vec();
             rows = classes(&d, section);
             let (lo, hi) = window(lo, hi);
-            let mut stmt=c.prepare("SELECT platform,count(*),min(ts),max(ts) FROM history WHERE ts>=?1 AND ts<?2 GROUP BY platform").map_err(failure)?;
+            let mut stmt=c.prepare("SELECT platform,count(*),min(ts),max(ts) FROM history WHERE ts>=?1 AND ts<?2 GROUP BY platform,date(ts,'unixepoch','+9 hours')").map_err(failure)?;
             let hosts = stmt
                 .query_map(params![lo, hi], |r| {
                     Ok((
@@ -932,6 +1105,8 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
             for r in hosts {
                 let (p, count, a, b) = r.map_err(failure)?;
                 n += count;
+                d.distributions
+                    .add_history_platform(jst_date(a), grain, p.as_deref(), count);
                 *counts.entry(cat("platform", p.as_deref())).or_default() += count;
                 dates.add(jst_date(a));
                 dates.add(jst_date(b))
@@ -940,6 +1115,41 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
             for (k, num) in counts {
                 rows.push(json!({"metric":"履歴の端末種別","metric_key":"platform","category":k,"unit":"件","sum":num,"observed":n-missing,"eligible":n,"missing":missing,"source":"主履歴"}))
             }
+            push_dist(
+                &d,
+                "platform",
+                "platform-composition",
+                "主履歴のOS構成推移",
+                grain,
+                "主履歴の記録件数。端末台数ではありません。技術ログと結合しません。",
+                &mut push,
+            );
+            push_dist(
+                &d,
+                "connection",
+                "connection-composition",
+                "接続方式の構成推移",
+                grain,
+                "ConnectionInfoの分類件数。通信量・接続時間とは別です。",
+                &mut push,
+            );
+            if let Some(dist) = d.distributions.get("connection") {
+                push(dist.by_platform(
+                    "connection",
+                    "connection-platform-composition",
+                    "技術OS別の接続方式構成",
+                    "ConnectionInfoの分類件数。",
+                ));
+            }
+            push_dist(
+                &d,
+                "result",
+                "transfer-composition",
+                "機器間転送結果の構成推移",
+                grain,
+                "ConnectTransferResultの分類件数。",
+                &mut push,
+            );
             push(category_chart(
                 &rows,
                 "platform",
@@ -977,6 +1187,12 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                 }
             }
             push(line(&d,LATENCY_KEYS,grain,"latency","音源解決・機器間転送の所要時間","ms","所要時間のイベント平均を別系列で表示。異なる種類の処理時間であり、合算や待ち時間の推計はしません。"));
+            if DOWNLOAD_LATENCY_KEYS
+                .iter()
+                .any(|k| total(&d, spec(k).unwrap()).1.present > 0)
+            {
+                push(line(&d,DOWNLOAD_LATENCY_KEYS,grain,"download-latency","ダウンロード・CDN URL解決の所要時間","ms","Downloadログに記録された所要時間の平均。異なる処理時間を合算したり再生の待ち時間とはみなしません。"));
+            }
             push(line(&d,INCIDENT_KEYS,grain,"incidents","途切れ・再生エラー・再試行の報告件数","件","重大フラグは再生エラーの一部です。報告件数は障害率ではなく該当ログの無い期間を障害ゼロともみなしません。各系列は異なるイベント種類、足し合わせません。"));
             "解決・転送の所要時間は別処理の値。途切れ、再生エラー、再試行は報告件数で、重大フラグは記録された有効な0・1の合計です。全再生を分母にした障害率、待ち時間、発生原因は分かりません。"
         }
@@ -987,6 +1203,7 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
                     rows.push(statrow(sp, st, n));
                 }
             }
+            push_file_composition(&d, grain, "bitrate_bps", &mut push);
             push(bar(
                 &d,
                 FILE_KEYS,
@@ -1000,7 +1217,7 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
             "各指標の対象件数はその技術イベントの件数。kbpsは1,000 bpsです。ログ上の選択ファイルや設定値と、再生中の実測速度・聴こえた音質は別物です。"
         }
     };
-    let note=format!("{note} グラフは日付フィルター内の集計で、表の文字検索とページ移動には左右されません。各値に観測数・対象件数・欠測を添えます。");
+    let note=format!("{note} グラフは日付フィルター内の集計で、表の文字検索とページ移動には左右されません。各値に観測数・対象件数・欠測を添えます。技術OS別の図は同一イベントにOS分類があるときのみ表示します。未取得・旧形式の場合は主履歴OSで補完しません。");
     Ok(page(o, &cols, rows, summary, &note, section, charts, grain))
 }
 
@@ -1393,5 +1610,251 @@ mod tests {
             .as_array()
             .unwrap()
             .is_empty());
+    }
+
+    fn dist_series<'a>(v: &'a Value, id: &str) -> &'a Value {
+        v["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["key"] == id)
+            .unwrap()
+    }
+    #[test]
+    fn composition_exact_denominator_gaps_duplicates_pairing_and_privacy() {
+        let c = setup();
+        let day = ts("2024-02-28");
+        // 3 source events on same day, one with missing selection. Two identical rows count once.
+        e(&c, 1, day, FILE, "bitrate_bps", Some(160000.), None);
+        e(&c, 1, day, FILE, "bitrate_bps", Some(160000.), None);
+        e(&c, 1, day, FILE, "target_bitrate_bps", Some(320000.), None);
+        e(&c, 2, day, FILE, "bitrate_bps", Some(320000.), None);
+        e(&c, 2, day, FILE, "target_bitrate_bps", Some(320000.), None);
+        e(&c, 3, day, FILE, "target_bitrate_bps", Some(96000.), None);
+        // Separate source event with same timestamp never supplies OS.
+        e(
+            &c,
+            4,
+            day,
+            "ConnectionInfo",
+            "platform",
+            None,
+            Some("windows"),
+        );
+        e(
+            &c,
+            5,
+            day + 2 * 86400,
+            FILE,
+            "bitrate_bps",
+            Some(96000.),
+            None,
+        );
+        e(
+            &c,
+            5,
+            day + 2 * 86400,
+            FILE,
+            "target_bitrate_bps",
+            Some(160000.),
+            None,
+        );
+        let v=query(&c,&json!({"section":"series","metric":"bitrate_bps","grain":"day","offset":500,"limit":1})).unwrap();
+        let d = get_chart(&v, "file-composition");
+        assert_eq!(d["kind"], "stacked100");
+        for s in d["series"].as_array().unwrap() {
+            assert_eq!(s["points"][0]["eligible"], 3);
+            assert_eq!(s["points"][0]["observed"], 2);
+            assert_eq!(s["points"][0]["missing"], 1);
+            assert!(s["points"][1]["value"].is_null() && s["points"][1]["count"].is_null());
+        }
+        let p = dist_series(d, "bps-160000");
+        assert_eq!(p["points"][0]["count"], 1);
+        let p = dist_series(d, "missing");
+        assert_eq!(p["points"][0]["count"], 1);
+        let sum: f64 = d["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["points"][0]["value"].as_f64().unwrap())
+            .sum();
+        assert!((sum - 100.).abs() < 1e-9);
+        let cmp = get_chart(&v, "file-rate-compare");
+        assert_eq!(cmp["comparison"]["eligible"], 4);
+        assert_eq!(cmp["comparison"]["paired"], 3);
+        assert_eq!(cmp["comparison"]["lower"], 2);
+        assert_eq!(cmp["comparison"]["equal"], 1);
+        assert_eq!(cmp["comparison"]["missing"], 1);
+        assert!(!v["charts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == "file-platform-composition"));
+        assert_eq!(d["summary"]["eligible"], 4);
+    }
+    #[test]
+    fn top_six_other_and_platform_same_event_are_exact() {
+        let c = setup();
+        let day = ts("2025-01-01");
+        for i in 1..=8 {
+            e(
+                &c,
+                i,
+                day,
+                FILE,
+                "bitrate_bps",
+                Some(i as f64 * 1000.),
+                None,
+            );
+            e(
+                &c,
+                i,
+                day,
+                FILE,
+                "platform",
+                None,
+                Some(if i == 1 {
+                    "secret-device-name"
+                } else {
+                    "android"
+                }),
+            );
+        }
+        e(&c, 9, day, FILE, "event", Some(1.), None);
+        e(&c, 9, day, FILE, "platform", None, Some("ios"));
+        let v = query(
+            &c,
+            &json!({"section":"series","grain":"week","metric":"bitrate_bps"}),
+        )
+        .unwrap();
+        let d = get_chart(&v, "file-composition");
+        assert_eq!(d["series"].as_array().unwrap().len(), 8);
+        assert_eq!(dist_series(d, "other")["points"][0]["count"], 2);
+        assert_eq!(dist_series(d, "missing")["points"][0]["count"], 1);
+        assert_eq!(d["summary"]["eligible"], 9);
+        assert_eq!(d["summary"]["observed"], 8);
+        let os = get_chart(&v, "file-platform-composition");
+        let p = dist_series(os, "missing")["points"].as_array().unwrap();
+        assert!(p.iter().any(|x| x["label"] == "iOS"
+            && x["value"] == 100.
+            && x["missing"] == 1
+            && x["eligible"] == 1));
+        assert!(p
+            .iter()
+            .any(|x| x["label"] == "Android" && x["eligible"] == 7));
+        assert!(!v.to_string().contains("secret-device-name"));
+    }
+    #[test]
+    fn category_time_families_and_scope_new_values_versus_old_missing() {
+        let c = setup();
+        let day = ts("2025-02-02");
+        e(
+            &c,
+            1,
+            day,
+            "AudioRouteSegmentEnd",
+            "route",
+            None,
+            Some("bluetooth"),
+        );
+        e(
+            &c,
+            1,
+            day,
+            "AudioRouteSegmentEnd",
+            "platform",
+            None,
+            Some("android"),
+        );
+        e(&c, 2, day, "AudioRouteSegmentEnd", "event", Some(1.), None);
+        e(
+            &c,
+            3,
+            day,
+            "ConnectionInfo",
+            "connection",
+            None,
+            Some("wifi"),
+        );
+        e(
+            &c,
+            4,
+            day + 86400,
+            "ConnectionInfo",
+            "connection",
+            None,
+            Some("cellular"),
+        );
+        c.execute(
+            "INSERT INTO history VALUES(?,'ios'),(?,'ios'),(?,NULL)",
+            params![day, day, day + 86400],
+        )
+        .unwrap();
+        let route = query(&c, &json!({"section":"routes","grain":"week"})).unwrap();
+        let r = get_chart(&route, "route-composition");
+        assert_eq!(dist_series(r, "bluetooth")["points"][0]["value"], 50.);
+        assert_eq!(dist_series(r, "missing")["points"][0]["value"], 50.);
+        let os = get_chart(&route, "route-platform-composition");
+        assert_eq!(os["summary"]["eligible"], 2);
+        let dev = query(&c, &json!({"section":"devices","grain":"day"})).unwrap();
+        assert_eq!(
+            get_chart(&dev, "platform-composition")["summary"]["eligible"],
+            3
+        );
+        assert_eq!(
+            get_chart(&dev, "connection-composition")["summary"]["eligible"],
+            2
+        );
+        assert!(!dev["charts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == "connection-platform-composition"));
+        e(&c, 5, day, DOWNLOAD, "event", Some(1.), None);
+        let old = query(&c, &json!({"section":"network"})).unwrap();
+        assert!(row(&old, "wifi_bytes")["sum"].is_null());
+        assert!(!old["charts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == "download-network"));
+        e(&c, 6, day, DOWNLOAD, "wifi_bytes", Some(1048576.), None);
+        e(&c, 6, day, DOWNLOAD, "carrier_bytes", Some(0.), None);
+        e(&c, 6, day, DOWNLOAD, "download_ms", Some(12.), None);
+        let fresh = query(&c, &json!({"section":"network"})).unwrap();
+        let bytes = get_chart(&fresh, "download-network");
+        let p = points(bytes, 0);
+        assert_eq!(p[0]["value"], 1.);
+        assert_eq!(p[0]["eligible"], 2);
+        assert_eq!(p[0]["observed"], 1);
+        assert_eq!(p[1]["value"], 0.);
+        assert!(p[2]["value"].is_null());
+        let quality = query(&c, &json!({"section":"quality"})).unwrap();
+        assert_eq!(
+            points(get_chart(&quality, "download-latency"), 0)[0]["value"],
+            12.
+        );
+    }
+    #[test]
+    fn composition_cap_keeps_exact_totals_and_recent_calendar_bins() {
+        let c = setup();
+        let day = ts("2020-01-01");
+        c.execute_batch("WITH RECURSIVE k(i) AS(SELECT 1 UNION ALL SELECT i+1 FROM k WHERE i<10000) INSERT INTO tech(event_id,ts,kind,metric,value) SELECT i,1577804400+i*86400,'AudioFileSelection','bitrate_bps',160000 FROM k").unwrap();
+        for i in 0..10 {
+            e(&c, 20000 + i, day, FILE, "bitrate_bps", Some(320000.), None);
+        }
+        let v=query(&c,&json!({"section":"series","grain":"day","metric":"bitrate_bps","offset":10000,"limit":1})).unwrap();
+        let d = get_chart(&v, "file-composition");
+        assert_eq!(d["summary"]["eligible"], 10010);
+        assert_eq!(d["range"]["shownPeriods"], 200);
+        assert_eq!(d["truncated"], true);
+        assert_eq!(
+            dist_series(d, "bps-160000")["points"]
+                .as_array()
+                .unwrap()
+                .len(),
+            200
+        );
+        assert_eq!(dist_series(d, "bps-160000")["points"][199]["value"], 100.);
     }
 }

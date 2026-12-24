@@ -63,6 +63,7 @@ function mock(pictures){
       case 'open_artwork_source':if(args.mbid!==fakeMbid)throw new Error('Invalid source');return null;
       case 'open_track':return null;
       case 'query':{
+        if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return {from:'2025-01-01',to:'2025-12-31'};
         if(view==='timeline'){
 
@@ -90,17 +91,18 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(mock,covers);
   await page.goto(url);
+  const ensureConsent=async()=>{const entry=page.getByRole('button',{name:'画像設定',exact:true});if(await entry.isVisible().catch(()=>false))await entry.click();};
   const buttonOn=()=>page.getByRole('button',{name:'オンラインのジャケット画像を表示',exact:true});
   const buttonOff=()=>page.getByRole('button',{name:'オフにする',exact:true});
-  const nav=async name=>{await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();await page.locator('.results-section').waitFor();};
+  const nav=async name=>{await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();await page.locator('.results-section').waitFor();if(name==='年ごとの振り返り'){const raw=page.locator('details.review-raw');if(!(await raw.evaluate(e=>e.open)))await raw.locator('summary').click();}};
   const thumb=(title,label)=>page.locator('button.art-thumb[aria-label="'+title+' の画像の詳細（'+label+'）"]');
   await nav('ランキング');
-  await buttonOn().waitFor();
+  await ensureConsent();await buttonOn().waitFor();
   await thumb('匿名曲 01','曲個別の画像').waitFor();
   assert.equal(await page.evaluate(()=>window.__onlineCalls.filter(c=>c.cmd==='online_artwork_lookup').length),0);
   await page.screenshot({path:out+'/permission-off-light.png',fullPage:false});
   await buttonOn().focus();await buttonOn().press('Enter');
-  await buttonOff().waitFor();await page.getByText('1–8 / 12 件',{exact:true}).waitFor();
+  await buttonOff().waitFor();await page.getByText('1–8 / 12 件',{exact:true}).first().waitFor();
   await thumb('匿名曲 02','オンライン代表ジャケット').waitFor();
   await thumb('匿名曲 03','候補が複数／照合保留').waitFor();
   await thumb('匿名曲 04','画像未発見').waitFor();
@@ -143,22 +145,22 @@ try{
   // Only next visible page is requested. Race on disable must discard its late response.
   await page.evaluate(()=>window.__onlineDelay=700);
   await page.getByRole('button',{name:'次へ',exact:true}).click();
-  await page.getByText('9–12 / 12 件',{exact:true}).waitFor();
+  await page.getByText('9–12 / 12 件',{exact:true}).first().waitFor();
   await page.waitForFunction(()=>window.__onlineCalls.some(c=>c.cmd==='online_artwork_lookup'&&c.args.keys.some(k=>k.album==='合成盤 03')));
   await buttonOff().click();
-  await buttonOn().waitFor();
+  await ensureConsent();await buttonOn().waitFor();
   await page.waitForTimeout(900);
   assert.equal(await page.getByRole('button',{name:/オンライン代表ジャケット/}).count(),0);
   assert.ok(await page.evaluate(()=>window.__onlineCalls.some(c=>c.cmd==='cancel_online_artwork'&&c.args.id==='p1')));
   // Re-enable, switch to profile B before A's request returns; B remains opt-out.
-  await buttonOn().click();
+  await ensureConsent();await buttonOn().click();
   await page.waitForFunction(()=>window.__onlineCalls.filter(c=>c.cmd==='online_artwork_lookup'&&c.args.id==='p1').length>4);
   await page.getByLabel('プロファイル',{exact:true}).selectOption('p2');
-  await buttonOn().waitFor();await page.waitForTimeout(900);
+  await ensureConsent();await buttonOn().waitFor();await page.waitForTimeout(900);
   assert.equal(await page.getByRole('button',{name:/オンライン代表ジャケット/}).count(),0);
   assert.equal(await page.evaluate(()=>window.__onlineCalls.filter(c=>c.cmd==='online_artwork_lookup'&&c.args.id==='p2').length),0);
   await page.evaluate(()=>window.__onlineDelay=60);
-  await buttonOn().click();
+  await ensureConsent();await buttonOn().click();
   await thumb('匿名曲 02','オンライン代表ジャケット').waitFor();
   assert.equal(await thumb('匿名曲 02','オンライン代表ジャケット').locator('img').getAttribute('src'),covers[3]);
   // Returning to previously opted-in A uses its own local/online images, not B's.
@@ -189,11 +191,8 @@ try{
   await dialog.waitFor();const box=await dialog.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=375);
   await page.screenshot({path:out+'/source-dialog-375-dark.png'});
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
-  await buttonOff().click();await buttonOn().waitFor();
+  await buttonOff().click();await ensureConsent();await buttonOn().waitFor();
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   console.log('PASS online artwork: opt-in + revoke, no network without consent, page bound 8 + batch bound 2, dedup, progress/missing/ambiguous/error/unsafe URL rejection, manual override, source click, race cancel, profile isolation, keyboard, 7 modes × 5 widths × 2 themes. Zero external browser requests and page errors.');
   await ctx.close();
 }finally{await browser.close();}
-
-
-

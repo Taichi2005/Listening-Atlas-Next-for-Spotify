@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, onlineArtworkPause, onlineArtworkResume, onlineArtworkCached, type OnlineArtworkPause, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
+  import { profiles, createProfile, pickAndImport, pickAndRefreshWrapped, pickAndRefreshTechnical, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, onlineArtworkPause, onlineArtworkResume, onlineArtworkCached, type OnlineArtworkPause, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
   import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number, titleText, trackId } from './lib/model';
   import Icon from './lib/Icon.svelte';
   import Sidebar from './lib/Sidebar.svelte';
@@ -8,6 +8,9 @@
   import Stats from './lib/Stats.svelte';
   import DataTable from './lib/DataTable.svelte';
   import TimelineExplorer from './lib/TimelineExplorer.svelte';
+  import DetailDialog from './lib/DetailDialog.svelte';
+  import YearReview from './lib/YearReview.svelte';
+  import {type DetailTarget,type DetailOpen} from './lib/detail';
   import TechnicalCharts from './lib/TechnicalCharts.svelte';
   import ImportResultSummary from './lib/ImportResultSummary.svelte';
   import {dayEpoch,epochDay,DAY} from './lib/timeline';
@@ -59,11 +62,13 @@
   let metric = $state('plays');
   let sort = $state('newest');
   let year = $state('');
+  let wrappedRawOpen=$state(false);
+  let detail=$state<{profile:string;target:DetailTarget;name:string;from:string;to:string;media:string;trigger:HTMLElement}|null>(null);
   let wrappedYears = $state<number[]>([]);
   let listId = $state<number | undefined>(undefined);
   let techSection = $state('metrics');
   let techMetric = $state('bitrate_bps');
-  let techGrain = $state('month');
+  let techGrain = $state('week');
   let discoverySection = $state('new');
   let job = $state<Job | null>(null);
   let jobId = $state('');
@@ -115,7 +120,7 @@
   let currentProfile = $derived(profileList.find(p=>p.id===profileId));
   let jobRunning = $derived(Boolean(jobId && (!job || job.phase==='running')));
   let busyImport = $derived(picking||jobRunning);
-  let canTrack = $derived(view==='history'||view==='library'||view==='wrapped'||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
+  let canTrack = $derived(view==='history'||view==='library'||(view==='wrapped'&&wrappedRawOpen)||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
   let onlinePage = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection!=='evaluation'));
   let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage&&!widePaused?8:pageSize);
   let showArtwork = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection==='unverified'&&Boolean(result?.rows.some(rowArtworkKey))));
@@ -134,7 +139,7 @@
     ['selected_wifi_bps','選択 Wi-Fi 設定'],
     ['selected_cellular_bps','選択モバイル回線設定'],
     ['cdn_bytes','CDN取得量'],['cache_bytes','キャッシュ取得量'],['ap_bytes','AP取得量'],
-    ['transfer_ms','転送時間'],['resolve_ms','名前解決時間'],['stutter','途切れ'],['playback_error','再生エラー'],['fatal','重大エラー'],['retry','再試行']
+    ['transfer_ms','転送時間'],['resolve_ms','名前解決時間'],['stutter','途切れ'],['playback_error','再生エラー'],['fatal','重大エラー'],['retry','再試行'],['wifi_bytes','Wi-Fi取得量'],['carrier_bytes','モバイル取得量'],['ethernet_bytes','有線取得量'],['unknown_bytes','不明回線取得量'],['download_ms','ダウンロード時間'],['cdn_resolve_ms','CDN名前解決時間']
   ];
   const techSections=[['metrics','指標'],['series','時間推移'],['network','回線'],['routes','出力経路'],['devices','デバイス'],['quality','遅延・エラー']];
   const discoverySections=[['new','未記録候補'],['unlabelled','曲名なし'],['rediscovery','再発掘'],['unverified','照合保留'],['evaluation','評価の目安']];
@@ -177,7 +182,7 @@
   });
   $effect(()=>{
     const id=profileId,v=view,version=refreshId;
-    if(!id||v==='overview'){requestSeq++;result=null;loading=false;queryError='';return;}
+    if(!id||v==='overview'||(v==='wrapped'&&!wrappedRawOpen)){requestSeq++;result=null;loading=false;queryError='';return;}
     const opts:Record<string,unknown>={offset,limit:displayLimit};
     if(temporal){
       if(dateError){requestSeq++;result=null;loading=false;queryError='';return;}
@@ -495,6 +500,7 @@
   }
   function navigate(next:View){
     if(next===view)return;
+    detail=null;wrappedRawOpen=false;
     if(view==='technical'||next==='technical'){
       if(view==='technical'){technicalPeriod={from,to,preset};({from,to,preset}=listeningPeriod);}
       else{listeningPeriod={from,to,preset};({from,to,preset}=technicalPeriod);}
@@ -505,7 +511,8 @@
     view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
   }
   function changeProfile(id:string){
-    if(busyImport)return;
+    if(busyImport||id===profileId)return;
+    detail=null;wrappedRawOpen=false;
     artRequest++;artworks={};manualReady=false;clearOnlineView();clearImageCache(id);widePaused=false;resultOwner='';artDialog=null;
     prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
     historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
@@ -542,6 +549,21 @@
   function dateChange(){preset='custom';offset=0;}
   function selectList(id:number){playlistReturn={offset,search,q};listId=id;offset=0;search='';q='';window.scrollTo({top:0,behavior:'instant'});}
   function backToLists(){const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;window.scrollTo({top:0,behavior:'instant'});}
+  const openDetail:DetailOpen=(target,row,trigger,range)=>{
+    if(!profileId)return;
+    detail={profile:profileId,target:{view:target.view,opts:{...target.opts}},name:titleText(row),from:range?.from??(temporal?from:''),to:range?.to??(temporal?to:''),media:temporal&&view!=='technical'?media:'',trigger};
+  };
+  async function closeDetail(){
+    const trigger=detail?.trigger;detail=null;await tick();
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});
+  }
+  async function startLimited(kind:'wrapped'|'technical'){
+    if(!profileId||busyImport)return;
+    picking=true;statusMessage='';job=null;jobId='';
+    try{const id=await (kind==='wrapped'?pickAndRefreshWrapped(profileId):pickAndRefreshTechnical(profileId));if(id){jobId=id;await poll(id);}}
+    catch{statusMessage='対象データの選択または更新を開始できませんでした。';}
+    finally{picking=false;}
+  }
   async function startImport(){
     if(!profileId||busyImport)return;
     picking=true;statusMessage='';job=null;jobId='';
@@ -558,7 +580,7 @@
       job=next;
       if(next.phase==='running'){pollTimer=setTimeout(()=>void poll(id),350);return;}
       jobId='';cancelling=false;
-      if(next.phase==='done'){clearImageCache(profileId);statusMessage='取り込みが完了しました。集計を更新しました。';offset=0;refreshId++;}
+      if(next.phase==='done'){if(next.result?.kind!=='technical_refresh'&&next.result?.kind!=='wrapped_refresh')clearImageCache(profileId);statusMessage=next.result?.kind==='wrapped_refresh'?'公式Wrappedを更新しました。':next.result?.kind==='technical_refresh'?'技術指標の限定更新が完了しました。':'取り込みが完了しました。集計を更新しました。';offset=0;refreshId++;}
       else if(next.phase==='cancelled'){statusMessage='取り込みを取り消しました。既存データは変更されていません。';refreshId++;}
       else statusMessage='取り込みに失敗しました。詳細を確認してから再試行してください。';
     }catch{
@@ -673,6 +695,9 @@
         </div>
       {:else}
         <ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={prefError} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} found={onlineFound} missing={onlineMissing} ambiguous={onlineAmbiguous} deferred={onlineDeferred} pause={networkPause} checkError={pauseCheckError} wide={widePaused} {resuming} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={retryOnlineArtwork} onWide={changeWide}/>
+        {#if view==='wrapped'}
+          <YearReview {profileId} {refreshId} {busyImport} onRefresh={()=>startLimited('wrapped')} onDetail={openDetail} onYearChange={y=>{year=y;offset=0;}} onRawToggle={value=>{wrappedRawOpen=value;offset=0;}} onRawPage={delta=>offset=Math.max(0,offset+delta*displayLimit)} raw={result} rawLoading={loading} rawError={queryError} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} onFind={findLocal} onRawRetry={()=>refreshId++}/>
+        {:else}
         <section class="filter-panel" aria-label="表示条件">
           {#if temporal}
             <div class="filter-line">
@@ -685,21 +710,19 @@
             </div>
             {#if dateError}<p class="error-text" role="alert">{dateError}</p>{/if}
           {/if}
-          {#if view==='rankings'||view==='history'||view==='wrapped'||view==='playlists'||view==='technical'||view==='discovery'||searchable}
+          {#if view==='rankings'||view==='history'||view==='playlists'||view==='technical'||view==='discovery'||searchable}
             <div class="filter-line">
               {#if view==='rankings'}
                 <div class="filter-group"><span class="filter-label">集計単位</span><div class="segmented" role="group" aria-label="集計単位">{#each [['track','曲'],['artist','アーティスト'],['album','アルバム']] as p}<button class:chosen={group===p[0]} aria-pressed={group===p[0]} onclick={()=>{group=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
                 <div class="filter-group"><label for="metric">順位の基準</label><select id="metric" bind:value={metric} onchange={()=>offset=0}><option value="plays">再生回数</option><option value="time">再生時間</option><option value="revisits">再訪日数</option></select></div>
               {:else if view==='history'}
                 <div class="filter-group"><label for="sort">並び順</label><select id="sort" bind:value={sort} onchange={()=>offset=0}><option value="newest">新しい順</option><option value="oldest">古い順</option><option value="longest">再生時間順</option></select></div>
-              {:else if view==='wrapped'}
-                <div class="filter-group"><label for="year">年（JST）</label><select id="year" bind:value={year} onchange={()=>offset=0}><option value="">全年度</option>{#each wrappedYears as y}<option value={String(y)}>{y}年</option>{/each}</select></div>
               {:else if view==='playlists' && listId!==undefined}
                 <button class="outline-button" onclick={backToLists}><Icon name="left" size={16}/>一覧に戻る</button><span class="chip">プレイリスト {listId}</span>
               {:else if view==='technical'}
                 <div class="filter-group"><span class="filter-label">表示内容</span><div class="segmented wrap" role="group" aria-label="技術データの分類">{#each techSections as p}<button class:chosen={techSection===p[0]} aria-pressed={techSection===p[0]} onclick={()=>{techSection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
                 {#if techSection==='series'}<div class="filter-group"><label for="tech-metric">指標</label><select id="tech-metric" bind:value={techMetric} onchange={()=>offset=0}>{#each techMetrics as p}<option value={p[0]}>{p[1]}</option>{/each}</select></div>{/if}
-                {#if techSection==='series'||techSection==='quality'}<div class="filter-group"><label for="tech-grain">技術粒度</label><select id="tech-grain" bind:value={techGrain} onchange={()=>offset=0}><option value="day">日別</option><option value="week">週別</option><option value="month">月別</option></select></div>{/if}
+                {#if techSection==='series'||techSection==='quality'||techSection==='network'||techSection==='routes'||techSection==='devices'}<div class="filter-group"><label for="tech-grain">技術粒度</label><select id="tech-grain" bind:value={techGrain} onchange={()=>offset=0}><option value="day">日別</option><option value="week">週別</option><option value="month">月別</option></select></div>{/if}
               {:else if view==='discovery'}
                 <div class="filter-group"><span class="filter-label">候補の分類</span><div class="segmented wrap" role="group" aria-label="発掘の分類">{#each discoverySections as p}<button class:chosen={discoverySection===p[0]} aria-pressed={discoverySection===p[0]} onclick={()=>{discoverySection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
               {/if}
@@ -710,10 +733,11 @@
           {/if}
           {#if view==='history'&&historyLabel}<div class="history-jump" role="status"><span class="chip">{historyLabel} · 全期間で開始</span><button class="text-button compact" onclick={clearHistoryJump}>絞り込み解除</button>{#if historyOrigin}<button class="outline-button compact" onclick={returnHistory}><Icon name="left" size={15}/>元の画面・条件へ</button>{/if}</div>{/if}
         </section>
+        {#if view==='technical'}<div class="tech-refresh-note"><span><Icon name="info" size={16}/> 同じ技術ZIPで追加指標のみ更新できます。元履歴・画像・印は変更しません。</span><button class="outline-button compact" disabled={busyImport} onclick={()=>startLimited('technical')}><Icon name="refresh" size={15}/>同じ技術ZIPで指標を更新</button></div>{/if}
         {#if dateError && temporal}
           <div class="panel"><Empty icon="info" title="期間を確認してください" text={dateError}/></div>
         {:else if view==='overview'}
-          <TimelineExplorer {profileId} {from} {to} {media} {dark} {refreshId}/>
+          <TimelineExplorer {profileId} {from} {to} {media} {dark} {refreshId} onDetail={openDetail} onDiscovery={()=>navigate('discovery')}/>
         {:else if loading&&!(view==='technical'&&result)}
           <div class="panel loading-panel" role="status"><span class="spinner"></span>ローカルデータを集計しています…</div>
         {:else if queryError&&!(view==='technical'&&result)}
@@ -729,23 +753,21 @@
           {:else}
             <section class:panel={!isCards} class="results-section" aria-label="集計結果">
               <div class="results-head"><div><span class="eyebrow">{isCards?'CANDIDATES / 候補':'DETAILS / 明細'}</span><h2>{isCards?'候補一覧':hasChart?'数値の詳細':view==='playlists'&&listId!==undefined?'収録曲':meta.label+' 一覧'}</h2></div><span class="count-pill">{number(result.total)} 件</span></div>
+              {#if result.total>displayLimit}<div class="pagination pagination-top" aria-label="上部ページ操作"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" aria-label="上部 前のページ" disabled={loading||result.offset===0} onclick={()=>offset=Math.max(0,(result?.offset??0)-displayLimit)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" aria-label="上部 次のページ" disabled={loading||result.offset+result.rows.length>=result.total} onclick={()=>offset=(result?.offset??0)+displayLimit}>次へ<Icon name="chevron" size={16}/></button></div></div>{/if}
               {#if artworkError}<div class="notice" role="status"><Icon name="info" size={17}/><span>{artworkError}</span><button class="outline-button compact" onclick={()=>artworkEpoch++}>再読み込み</button></div>{/if}
-              {#if isCards}<DiscoveryCards rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork}/>
-              {:else}<DataTable rows={result.rows} columns={result.columns} tracks={canTrack} {showArtwork} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
+              {#if isCards}<DiscoveryCards onDetail={openDetail} rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork}/>
+              {:else}<DataTable onDetail={view==='rankings'||view==='history'||view==='library'||(view==='playlists'&&listId!==undefined)?openDetail:undefined} rows={result.rows} columns={result.columns} tracks={canTrack} {showArtwork} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
               {#if result.total>0}
                 <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={loading||result.offset===0} onclick={()=>offset=Math.max(0,(result?.offset??0)-displayLimit)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={loading||result.offset+result.rows.length>=result.total} onclick={()=>offset=(result?.offset??0)+displayLimit}>次へ<Icon name="chevron" size={16}/></button></div></div>
               {/if}
             </section>
           {/if}
         {/if}
+        {/if}
       {/if}
+      {#if detail}<DetailDialog profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} {dark} onClose={closeDetail}/>{/if}
       {#if artDialog}<ArtworkDialog profileId={artDialog.profile} title={artDialog.title} identity={artDialog.key} displayLocal={artworks[artworkToken(artDialog.key)]} displayOnline={onlineItemFor(artDialog.key,onlineItems)} {onlineEnabled} {onlineBusy} {onError} onClose={closeArtwork} onUpdated={()=>artworkEpoch++}/>{/if}
       <footer class="workspace-footer"><span>LISTENING ATLAS NEXT</span><span>端末内で分析 · 数値は取り込んだ記録に基づきます</span></footer>
     </main>
   </div>
 </div>
-
-
-
-
-

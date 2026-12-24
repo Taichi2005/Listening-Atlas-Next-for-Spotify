@@ -152,6 +152,113 @@ async fn pick_and_import(id: String, state: State<'_, Atlas>) -> Result<Option<S
         }
         paths.push(p);
     }
+    start_import_job(id, db, paths, ImportKind::Full, &state)
+}
+#[derive(Clone, Copy)]
+enum ImportKind {
+    Full,
+    Wrapped,
+    Technical,
+}
+#[tauri::command]
+async fn pick_and_refresh_wrapped(
+    id: String,
+    state: State<'_, Atlas>,
+) -> Result<Option<String>, String> {
+    pick_refresh(id, &state, ImportKind::Wrapped).await
+}
+#[tauri::command]
+async fn pick_and_refresh_technical(
+    id: String,
+    state: State<'_, Atlas>,
+) -> Result<Option<String>, String> {
+    pick_refresh(id, &state, ImportKind::Technical).await
+}
+async fn pick_refresh(
+    id: String,
+    state: &Atlas,
+    kind: ImportKind,
+) -> Result<Option<String>, String> {
+    let root = state.root.clone();
+    let profile = id.clone();
+    let db = blocking(move || storage::path(&root, &profile)).await?;
+    let dialog = rfd::AsyncFileDialog::new();
+    let dialog = match kind {
+        ImportKind::Wrapped => dialog
+            .set_title("公式Wrappedを更新するAccount ZIPまたはWrappedYYYY.jsonを選択")
+            .add_filter("Account ZIP / Wrapped JSON", &["zip", "json"]),
+        ImportKind::Technical => dialog
+            .set_title("以前取り込んだ同じTechnical ZIPを選択")
+            .add_filter("Technical ZIP", &["zip"]),
+        ImportKind::Full => return Err("取込方法が不正です。".into()),
+    };
+    let Some(f) = dialog.pick_file().await else {
+        return Ok(None);
+    };
+    let p = f.path().to_path_buf();
+    let ext = p
+        .extension()
+        .and_then(|x| x.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !p.is_file()
+        || !matches!(ext.as_str(), "zip" | "json")
+        || matches!(kind, ImportKind::Technical) && ext != "zip"
+    {
+        return Err("対応するローカルファイルを選択してください。".into());
+    }
+    start_import_job(id, db, vec![p], kind, state)
+}
+#[tauri::command]
+async fn put_wrapped_note(
+    id: String,
+    year: i64,
+    category: String,
+    rank: i64,
+    label: String,
+    uri: Option<String>,
+    note: Option<String>,
+    state: State<'_, Atlas>,
+) -> Result<(), String> {
+    let root = state.root.clone();
+    blocking(move || {
+        let db = storage::connect(&storage::path(&root, &id)?, true)?;
+        ingest::wrapped_notes::init(&db)?;
+        ingest::wrapped_notes::put(
+            &db,
+            year,
+            &category,
+            rank,
+            &label,
+            uri.as_deref(),
+            note.as_deref(),
+        )
+    })
+    .await
+}
+#[tauri::command]
+async fn remove_wrapped_note(
+    id: String,
+    year: i64,
+    category: String,
+    rank: i64,
+    state: State<'_, Atlas>,
+) -> Result<(), String> {
+    let root = state.root.clone();
+    blocking(move || {
+        let db = storage::connect(&storage::path(&root, &id)?, true)?;
+        ingest::wrapped_notes::init(&db)?;
+        ingest::wrapped_notes::remove(&db, year, &category, rank)
+    })
+    .await
+}
+fn start_import_job(
+    id: String,
+    db: PathBuf,
+    paths: Vec<PathBuf>,
+    kind: ImportKind,
+    state: &Atlas,
+) -> Result<Option<String>, String> {
     let job = Uuid::new_v4().to_string();
     let jobs = state.jobs.clone();
     let flag = Arc::new(AtomicBool::new(false));
@@ -202,7 +309,20 @@ async fn pick_and_import(id: String, state: State<'_, Atlas>) -> Result<Option<S
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut c = storage::connect(&db, true)?;
-            ingest::import(&mut c, &paths, &mut progress, &flag)
+            match kind {
+                ImportKind::Full => ingest::import(&mut c, &paths, &mut progress, &flag),
+                ImportKind::Wrapped => {
+                    progress(0, 0, "Wrappedの元資料を確認しています…");
+                    let mut r = ingest::refresh_wrapped(&mut c, &paths[0], &flag)?;
+                    r["kind"] = serde_json::json!("wrapped_refresh");
+                    Ok(r)
+                }
+                ImportKind::Technical => {
+                    let mut r = ingest::refresh_technical(&mut c, &paths[0], &mut progress, &flag)?;
+                    r["kind"] = serde_json::json!("technical_refresh");
+                    Ok(r)
+                }
+            }
         }))
         .unwrap_or_else(|_| Err("取込処理が中断されました。".into()));
         if let Ok(mut list) = jobs.lock() {
@@ -227,6 +347,40 @@ async fn pick_and_import(id: String, state: State<'_, Atlas>) -> Result<Option<S
         }
     });
     Ok(Some(job))
+}
+fn wrapped_evidence_url(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "club" => Ok("https://newsroom.spotify.com/2025-wrapped/"),
+        "role" => Ok("https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/"),
+        _ => Err("公式資料の種類が不正です。".into()),
+    }
+}
+#[tauri::command]
+async fn open_wrapped_evidence(kind: String) -> Result<(), String> {
+    let url = wrapped_evidence_url(&kind)?;
+    blocking(move || {
+        open::that_detached(url).map_err(|_| "既定ブラウザーを開けませんでした。".into())
+    })
+    .await
+}
+fn entity_url(uri: &str) -> Result<String, String> {
+    let mut p = uri.split(':');
+    match (p.next(), p.next(), p.next(), p.next()) {
+        (Some("spotify"), Some(kind @ ("track" | "artist" | "album")), Some(key), None)
+            if key.len() == 22 && key.bytes().all(|b| b.is_ascii_alphanumeric()) =>
+        {
+            Ok(format!("https://open.spotify.com/{kind}/{key}"))
+        }
+        _ => Err("有効なSpotifyの曲・名義・アルバムIDがありません。".into()),
+    }
+}
+#[tauri::command]
+async fn open_entity(uri: String) -> Result<(), String> {
+    let url = entity_url(&uri)?;
+    blocking(move || {
+        open::that_detached(url).map_err(|_| "既定ブラウザーを開けませんでした。".into())
+    })
+    .await
 }
 fn track_url(id: &str) -> Result<String, String> {
     let key = id.strip_prefix("spotify:track:").unwrap_or(id);
@@ -587,6 +741,12 @@ pub fn run() {
             job_status,
             cancel_job,
             pick_and_import,
+            pick_and_refresh_wrapped,
+            pick_and_refresh_technical,
+            put_wrapped_note,
+            remove_wrapped_note,
+            open_entity,
+            open_wrapped_evidence,
             open_track
         ])
         .run(tauri::generate_context!())
@@ -627,6 +787,44 @@ mod tests {
         assert_eq!(out[0]["status"], "missing");
         assert_eq!(out[1]["status"], "found");
         assert!(merge_online_items(&mut out, &[0], &received).is_err());
+    }
+    #[test]
+    fn only_public_wrapped_evidence_urls() {
+        assert_eq!(
+            wrapped_evidence_url("club").unwrap(),
+            "https://newsroom.spotify.com/2025-wrapped/"
+        );
+        assert_eq!(
+            wrapped_evidence_url("role").unwrap(),
+            "https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/"
+        );
+        for bad in [
+            "",
+            "https://example.invalid",
+            "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
+            "club/path",
+        ] {
+            assert!(wrapped_evidence_url(bad).is_err())
+        }
+    }
+    #[test]
+    fn only_entity_links() {
+        let key = "AAAAAAAAAAAAAAAAAAAAAA";
+        for kind in ["track", "artist", "album"] {
+            assert_eq!(
+                entity_url(&format!("spotify:{kind}:{key}")).unwrap(),
+                format!("https://open.spotify.com/{kind}/{key}")
+            );
+        }
+        for invalid in [
+            key,
+            "spotify:concept:AAAAAAAAAAAAAAAAAAAAAA",
+            "spotify:track:AAAAAAAAAAAAAAAAAAAAAA?x",
+            "spotify:album:AAAAAAAAAAAAAAAAAAAAAA:xxx",
+            "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
+        ] {
+            assert!(entity_url(invalid).is_err());
+        }
     }
     #[test]
     fn only_track_links() {

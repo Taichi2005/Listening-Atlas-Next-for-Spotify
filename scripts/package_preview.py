@@ -1,6 +1,6 @@
 """Package only named deliverables for the native OS; never collect a workspace tree."""
 from pathlib import Path
-import hashlib, json, os, platform, subprocess, sys, zipfile
+import hashlib, io, json, os, platform, subprocess, sys, tarfile, zipfile
 from notices import ROOT
 
 version=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
@@ -29,7 +29,36 @@ else:
     matches=list((release/'bundle'/'deb').glob('*.deb'))
     if len(matches)!=1: raise SystemExit('Expected one built .deb')
     payload=[(matches[0],matches[0].name)]
-documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-discovery.png','demo-technical.png','demo-artwork.png')]
+# Fail closed if a developer's build path leaked through rustc, native linking, or bundle metadata.
+# This runs before archiving, including CI-produced bundles, and prints only the relative asset name.
+private_paths={str(ROOT.resolve()),str(Path.home().resolve()),str(Path(os.environ.get('CARGO_HOME',Path.home()/'.cargo')).resolve()),str(Path(os.environ.get('RUSTUP_HOME',Path.home()/'.rustup')).resolve())}
+needles=set()
+for raw in private_paths:
+    if len(raw)<5: continue
+    for path_variant in {raw,raw.replace(chr(92),'/'),raw.replace('/',chr(92))}:
+        for enc in ('utf-8','utf-16le'):
+            needle=path_variant.encode(enc)
+            needles.add(needle.lower() if system=='Windows' else needle)
+def audit_bytes(content,rel):
+    content=content.lower() if system=='Windows' else content
+    if any(n in content for n in needles):
+        raise SystemExit('Refusing to package an embedded local build path in '+rel)
+for path,rel in payload:
+    audit_bytes(path.read_bytes(),rel)
+    if system=='Linux' and path.suffix=='.deb':
+        # Debian payload/control archives are compressed. Read tar members
+        # in memory via the official dpkg tool, never extract to the workstation.
+        for option in ('--fsys-tarfile','--ctrl-tarfile'):
+            raw=subprocess.check_output(['dpkg-deb',option,str(path)])
+            with tarfile.open(fileobj=io.BytesIO(raw),mode='r:') as tar:
+                for member in tar:
+                    audit_bytes(member.name.encode('utf-8'),rel+' member name')
+                    if member.isfile():
+                        stream=tar.extractfile(member)
+                        if stream is None: raise SystemExit('Cannot inspect Debian payload')
+                        audit_bytes(stream.read(),rel+' member')
+
+documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-dashboard.png','demo-detail.png','demo-year.png','demo-discovery.png','demo-technical.png','demo-artwork.png')]
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for path,rel in payload+[(ROOT/'README.md','README.md'),(notice,notice.name)]+documentation:
         z.write(path,rel)

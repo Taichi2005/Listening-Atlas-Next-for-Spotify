@@ -288,3 +288,47 @@ fn empty_all_pages_keep_shape_and_unknown_duration() {
     }
     assert!(read(&c, "overview", json!({}))["summary"][0]["value"].is_null());
 }
+
+#[test]
+fn legacy_wrapped_concept_is_identifier_not_a_name() {
+    let c = rusqlite::Connection::open_in_memory().unwrap();
+    crate::ingest::init(&c).unwrap();
+    c.execute("INSERT INTO wrapped(year,metric,rank,uri,label,value) VALUES(2025,'top_genre',1,NULL,'spotify:concept:AAAAAAAAAAAAAAAAAAAAAA',NULL)",[]).unwrap();
+    let r = super::query(&c, "wrapped", &serde_json::json!({"year":2025})).unwrap();
+    assert!(r["rows"][0]["name"].is_null());
+    assert_eq!(r["rows"][0]["nameSource"], "identifier");
+}
+
+#[test]
+fn same_uri_metadata_uses_one_actual_history_row_and_year_detail_keys() {
+    let c = rusqlite::Connection::open_in_memory().unwrap();
+    crate::ingest::init(&c).unwrap();
+    c.execute_batch("INSERT INTO plays(source,ts,ms,media,uri,title,artist,album) VALUES
+        ('extended',1735690000,31000,'music','spotify:track:AAAAAAAAAAAAAAAAAAAAAA','A title','Z artist','A album'),
+        ('extended',1735690010,33000,'music','spotify:track:AAAAAAAAAAAAAAAAAAAAAA','Z title','A artist','Z album'),
+        ('extended',1735690010,31000,'music',NULL,'Synthetic no ID','Synthetic artist','Synthetic album');").unwrap();
+    let r = crate::analysis::query(&c, "rankings", &serde_json::json!({"metric":"time"})).unwrap();
+    let first = &r["rows"][0];
+    assert_eq!(first["title"], "Z title");
+    assert_eq!(first["artist"], "A artist");
+    assert_eq!(first["album"], "Z album");
+    assert_eq!(first["ms"], 64000);
+    let o = crate::analysis::query(&c, "overview", &serde_json::json!({})).unwrap();
+    let first = &o["topTrack"];
+    assert_eq!(first["title"], "Z title");
+    assert_eq!(first["artist"], "A artist");
+    let w = crate::analysis::query(&c, "year_review", &serde_json::json!({"year":2025})).unwrap();
+    assert_eq!(
+        w["local"]["tracks"][0]["detailKey"]["opts"]["uri"],
+        "spotify:track:AAAAAAAAAAAAAAAAAAAAAA"
+    );
+    assert_eq!(
+        w["local"]["tracks"][1]["detailKey"]["opts"]["title"],
+        "Synthetic no ID"
+    );
+    assert_eq!(
+        w["local"]["artists"][0]["detailKey"]["view"],
+        "artist_detail"
+    );
+    assert_eq!(w["local"]["albums"][0]["detailKey"]["view"], "album_detail");
+}

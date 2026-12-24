@@ -16,12 +16,14 @@ pub fn query(c: &Connection, view: &str, opts: &Value) -> Result<Value, String> 
         "technical" => technical::query(c, opts),
         "coverage" => coverage::query(c, opts),
         "discovery" => discovery::query(c, opts),
-        "timeline" | "overview" | "history" | "rankings" | "library" | "playlists" | "wrapped" => {
+        "timeline" | "overview" | "history" | "rankings" | "library" | "playlists" | "wrapped"
+        | "year_review" | "play_detail" | "track_detail" | "artist_detail" | "album_detail" => {
             listening::query(c, view, opts)
         }
         _ => Err("対応していない分析画面です。".into()),
     }?;
     // Artwork identities are additive to the read model, never part of an analysis grouping key.
+    listening::augment(c, view, opts, &mut result)?;
     artwork_keys::attach(c, view, opts, &mut result)?;
     Ok(result)
 }

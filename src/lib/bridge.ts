@@ -35,3 +35,12 @@ export const onlineArtworkPause = () => invoke<OnlineArtworkPause|null>('online_
 export const onlineArtworkResume = () => invoke<OnlineArtworkPause|null>('online_artwork_resume');
 
 export const onlineArtworkCached = (id:string,keys:ArtworkKey[]) => invoke<{items:OnlineArtworkItem[];pause:OnlineArtworkPause|null}>('online_artwork_cached',{id,keys});
+
+/** User-click only; backend accepts a canonical Spotify track/artist/album URI. */
+export const openEntity=(uri:string)=>invoke<void>('open_entity',{uri});
+export const pickAndRefreshWrapped=(id:string)=>invoke<string|null>('pick_and_refresh_wrapped',{id});
+export const pickAndRefreshTechnical=(id:string)=>invoke<string|null>('pick_and_refresh_technical',{id});
+export const putWrappedNote=(id:string,year:number,category:string,rank:number,label:string,uri?:string,note?:string)=>invoke<void>('put_wrapped_note',{id,year,category,rank,label,uri:uri??null,note:note??null});
+export const removeWrappedNote=(id:string,year:number,category:string,rank:number)=>invoke<void>('remove_wrapped_note',{id,year,category,rank});
+
+export const openWrappedEvidence=(kind:'club'|'role')=>invoke<void>('open_wrapped_evidence',{kind});

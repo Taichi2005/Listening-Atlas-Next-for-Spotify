@@ -6,10 +6,11 @@
   import Empty from './Empty.svelte';
   import TimelineRail from './TimelineRail.svelte';
   import TimelinePlot from './TimelinePlot.svelte';
-  import {number} from './model';
+  import {number,duration,titleText,type Row} from './model';
+  import {targetFor,type DetailOpen} from './detail';
   import {type Bucket,type DayRange,type Grain,type TimelineResult,validRange,clampRange,equalRange,dayEpoch,epochDay,daysIn,DAY,grainLabel,rangeText,bucketLabel,preciseDuration} from './timeline';
-  interface Props {profileId:string;from:string;to:string;media:string;dark:boolean;refreshId:number}
-  let {profileId,from,to,media,dark,refreshId}:Props=$props();
+  interface Props {profileId:string;from:string;to:string;media:string;dark:boolean;refreshId:number;onDetail?:DetailOpen;onDiscovery?:()=>void}
+  let {profileId,from,to,media,dark,refreshId,onDetail,onDiscovery}:Props=$props();
   interface Selection {range:DayRange;grain:Grain;month?:string}
   interface Scope {id:string;opts:Record<string,unknown>}
   let activeScope=$state<Scope>({id:'',opts:{}});
@@ -128,6 +129,9 @@
   <section class="timeline-summary" aria-label="選択範囲の集計">
     <div class="timeline-summary-head"><span class="eyebrow">SELECTION / 選択範囲の集計</span><strong>{rangeText(data.range)}（JST）</strong><span class="chip">{grainLabel(data.grain)} · {number(daysIn(data.range))}日</span></div>
     <Stats items={data.summary}/>
+    {#if data.topTrack||data.topArtist}<div class="overview-leaders">{#each [data.topTrack,data.topArtist] as leader,i}{#if leader}<article class="panel leader-card"><span class="leader-glyph"><Icon name={i===0?'music':'rank'} size={26}/></span><div><small>{i===0?'再生時間 1位の曲':'再生時間 1位の名義'}</small><h3>{titleText(leader)}</h3><p>{String(leader.artist??'')} {typeof leader.ms==='number'?' · '+duration(leader.ms):''}</p></div>{#if onDetail&&targetFor(leader)}<button class="outline-button compact" onclick={e=>onDetail?.(targetFor(leader)!,leader,e.currentTarget,data?.range??undefined)}>聴取詳細へ <Icon name="chevron" size={14}/></button>{/if}</article>{/if}{/each}</div>{/if}
+    {#if data.coverageSources?.length}<details class="panel coverage-sources"><summary>通常・拡張履歴の収録範囲（非加算）</summary>{#each data.coverageSources as s}<p><strong>{s.source==='extended'?'拡張履歴':'通常履歴'}</strong><span>{s.firstAt??'—'} ～ {s.lastAt??'—'} · 全 {number(s.events)} 件 / 選択範囲 {number(s.selectedEvents)} 件</span></p>{/each}<small>資料間で重複があり、件数を足し合わせません。</small></details>{/if}
+    {#if onDiscovery}<button class="text-button compact overview-discovery" onclick={onDiscovery}><Icon name="discover" size={16}/>聴取記録から発掘へ <Icon name="chevron" size={14}/></button>{/if}
   </section>
   <section class="panel timeline-panel" aria-label="再生時間の時系列">
     <div class="timeline-title"><div><span class="eyebrow">TIMELINE / 時系列</span><h2>{grainLabel(data.grain)}の再生時間</h2><p class="subtle">{rangeText(data.range)}（JST） · {data.grain==='day'?'日ごとの記録':data.grain==='week'?'週は月曜始まり、範囲端は部分週':'月の棒または月ラベルをクリックすると日別'}</p></div>
@@ -170,4 +174,3 @@
     {:else}<div class="empty"><p>選択範囲に該当する集計行がありません。</p></div>{/if}
   </section>
 {/if}
-

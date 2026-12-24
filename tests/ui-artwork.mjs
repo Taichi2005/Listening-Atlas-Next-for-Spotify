@@ -67,6 +67,7 @@ function mock(pictures){
       case 'remove_artwork':delete db[id][token(key)];return null;
       case 'open_track':return null;
       case 'query':{
+        if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return {from:'2025-01-01',to:'2025-12-31'};
         if(view==='timeline'){
 
@@ -98,7 +99,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(mock,covers);
   await page.goto(url);
-  const nav=async name=>{await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();await page.locator('.results-section').waitFor();};
+  const nav=async name=>{await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();await page.locator('.results-section').waitFor();if(name==='年ごとの振り返り'){const raw=page.locator('details.review-raw');if(!(await raw.evaluate(e=>e.open)))await raw.locator('summary').click();}};
   const thumb=(title,description)=>page.locator('button.art-thumb[aria-label="'+title+' の画像の詳細（'+description+'）"]');
   const waitImages=async()=>{await page.locator('.art-thumb img').first().waitFor();assert.ok(await page.locator('.art-thumb img').first().evaluate(img=>img.complete&&img.naturalWidth>0));};
   await nav('ランキング');
@@ -193,7 +194,3 @@ try{
   await context.close();
   console.log('PASS artwork: 7 target modes × 5 widths × 2 themes; batch <=16, track/album fallback, replace/remove, invalid/cancel, direct album, delayed profile isolation, keyboard modal and profile focus; no external requests or page errors.');
 }finally{await browser.close();}
-
-
-
-
