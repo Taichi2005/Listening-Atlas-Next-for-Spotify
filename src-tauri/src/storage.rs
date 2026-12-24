@@ -76,6 +76,7 @@ pub fn create(root: &Path, name: &str) -> Result<Profile, String> {
         let conn = Connection::open(&file).map_err(db_error)?;
         conn.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS marks(key TEXT PRIMARY KEY);").map_err(db_error)?;
         ingest::init(&conn)?;
+        crate::artwork::init(&conn)?;
         tx.execute(
             "INSERT INTO profiles(id,name) VALUES(?1,?2)",
             params![id, name],

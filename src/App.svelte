@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, type Profile, type Job } from './lib/bridge';
-  import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number } from './lib/model';
+  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
+  import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number, titleText } from './lib/model';
   import Icon from './lib/Icon.svelte';
   import Sidebar from './lib/Sidebar.svelte';
   import Empty from './lib/Empty.svelte';
@@ -9,6 +9,9 @@
   import DataTable from './lib/DataTable.svelte';
   import TrendChart from './lib/TrendChart.svelte';
   import DiscoveryCards from './lib/DiscoveryCards.svelte';
+  import ArtworkDialog from './lib/ArtworkDialog.svelte';
+  import ArtworkNetworkSettings from './lib/ArtworkNetworkSettings.svelte';
+  import {rowArtworkKey,artworkToken,artworkData,onlineAlbumKey,onlineImage,onlineItemFor,type ArtworkMap,type OnlineArtworkMap} from './lib/artwork';
 
   const pageSize = 40;
   let profileList = $state<Profile[]>([]);
@@ -47,6 +50,28 @@
   let picking = $state(false);
   let cancelling = $state(false);
   let pendingMarks = $state<string[]>([]);
+  let artworks = $state<ArtworkMap>({});
+  let artworkEpoch = $state(0);
+  let artworkError = $state('');
+  let manualReady = $state(false);
+  let onlineItems = $state<OnlineArtworkMap>({});
+  let onlineEnabled = $state(false);
+  let onlineBusy = $state(false);
+  let onlineCount = $state(0);
+  let onlineTotal = $state(0);
+  let onlineFailures = $state(0);
+  let onlineRetry = $state(0);
+  let prefOwner = $state('');
+  let prefLoading = $state(true);
+  let prefSaving = $state(false);
+  let prefError = $state('');
+  let retryOff = $state(false);
+  let prefRequest=0,onlineRequest=0;
+  let runningOwner='';
+  const cancellations=new Map<string,Promise<void>>();
+  let resultOwner = $state('');
+  let artDialog = $state<{profile:string;title:string;key:ArtworkKey;trigger:HTMLElement}|null>(null);
+  let artRequest=0;
   let theme = $state<Theme>('system');
   let systemDark = $state(false);
   let dark = $derived(theme==='dark' || (theme==='system' && systemDark));
@@ -58,6 +83,9 @@
   let jobRunning = $derived(Boolean(jobId && (!job || job.phase==='running')));
   let busyImport = $derived(picking||jobRunning);
   let canTrack = $derived(view==='history'||view==='library'||view==='wrapped'||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
+  let onlinePage = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection!=='evaluation'));
+  let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage?8:pageSize);
+  let showArtwork = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection==='unverified'&&Boolean(result?.rows.some(rowArtworkKey))));
   let isCards = $derived(view==='discovery'&&['new','unlabelled','rediscovery'].includes(discoverySection));
   let hasChart = $derived(view==='overview'||(view==='technical'&&techSection==='series'));
   let requestSeq=0;
@@ -101,7 +129,7 @@
     const update=(e:MediaQueryListEvent)=>systemDark=e.matches;
     m.addEventListener('change',update);
     void loadProfiles();
-    return ()=>{disposed=true;requestSeq++;clearTimeout(pollTimer);m.removeEventListener('change',update);};
+    return ()=>{disposed=true;requestSeq++;artRequest++;prefRequest++;clearOnlineView();clearTimeout(pollTimer);m.removeEventListener('change',update);};
   });
   $effect(()=>{
     const d=dark; document.documentElement.dataset.theme=d?'dark':'light';
@@ -114,7 +142,7 @@
   $effect(()=>{
     const id=profileId,v=view,version=refreshId;
     if(!id){requestSeq++;result=null;loading=false;queryError='';return;}
-    const opts:Record<string,unknown>={offset,limit:pageSize};
+    const opts:Record<string,unknown>={offset,limit:displayLimit};
     if(temporal){
       if(dateError){requestSeq++;result=null;loading=false;queryError='';return;}
       if(from)opts.from=from;if(to)opts.to=to;if(media&&v!=='technical')opts.media=media;
@@ -128,14 +156,148 @@
     if(v==='discovery')opts.section=discoverySection;
     void refresh(id,v,opts,version);
   });
+  $effect(()=>{
+    const id=profileId,owner=resultOwner,version=artworkEpoch,rows=result?.rows;
+    const keys=(showArtwork||isCards)&&owner===id&&rows
+      ? rows.slice(0,displayLimit).map(rowArtworkKey).filter((key):key is ArtworkKey=>Boolean(key))
+      : [];
+    void loadArtworks(id,keys,version);
+  });
+  async function loadArtworks(id:string,keys:ArtworkKey[],_version:number){
+    const seq=++artRequest;
+    artworks={};artworkError='';manualReady=false;
+    if(!id||!keys.length){manualReady=true;return;}
+    const distinct=[...new Map(keys.map(key=>[artworkToken(key),key])).values()];
+    try{
+      for(let i=0;i<distinct.length;i+=16){
+        if(disposed||seq!==artRequest)return;
+        const batch=distinct.slice(i,i+16);
+        const result=await artworkLookup(id,batch);
+        if(disposed||seq!==artRequest)return;
+        if(!Array.isArray(result.items)||result.items.length!==batch.length)throw new Error('Invalid artwork response');
+        const chunk:ArtworkMap={};
+        for(let n=0;n<batch.length;n++){
+          const item=result.items[n];
+          if(artworkData(item?.data)&&(item.source==='track'||item.source==='album')){
+            chunk[artworkToken(batch[n])]=item;
+          }
+        }
+        artworks={...artworks,...chunk};
+      }
+      if(seq===artRequest&&!disposed)manualReady=true;
+    }catch{if(!disposed&&seq===artRequest)artworkError='保存画像を読み込めませんでした。画像の再読み込みをお試しください。';}
+  }
+  function queueCancel(id:string){
+    const existing=cancellations.get(id)??Promise.resolve();
+    const next=existing.catch(()=>{}).then(()=>cancelOnlineArtwork(id)).catch(()=>{});
+    cancellations.set(id,next);
+    void next.then(()=>{if(cancellations.get(id)===next)cancellations.delete(id);});
+    return next;
+  }
+  function clearOnlineView(){
+    onlineRequest++;
+    if(runningOwner){const owner=runningOwner;runningOwner='';void queueCancel(owner);}
+    onlineItems={};onlineBusy=false;onlineCount=0;onlineTotal=0;onlineFailures=0;
+  }
+  $effect(()=>{
+    const id=profileId;
+    void loadPreference(id);
+  });
+  async function loadPreference(id:string){
+    const seq=++prefRequest;
+    clearOnlineView();prefOwner='';onlineEnabled=false;prefError='';prefSaving=false;retryOff=false;
+    prefLoading=!!id;
+    if(!id)return;
+    try{
+      const enabled=await onlineArtworkEnabled(id);
+      if(seq!==prefRequest||disposed)return;
+      prefOwner=id;onlineEnabled=enabled===true;
+    }catch{
+      if(seq===prefRequest&&!disposed){prefOwner=id;prefError='オンライン設定を確認できませんでした。通信は行いません。';}
+    }finally{if(seq===prefRequest&&!disposed)prefLoading=false;}
+  }
+  async function toggleOnline(enabled:boolean){
+    if(!profileId||prefSaving||prefLoading)return;
+    const id=profileId,seq=++prefRequest;
+    prefError='';prefSaving=true;retryOff=false;
+    if(!enabled){onlineEnabled=false;clearOnlineView();offset=0;}
+    try{
+      await setOnlineArtwork(id,enabled);
+      if(disposed||seq!==prefRequest||id!==profileId)return;
+      prefOwner=id;onlineEnabled=enabled;offset=0;
+    }catch{
+      if(!disposed&&seq===prefRequest&&id===profileId){
+        onlineEnabled=false;clearOnlineView();
+        retryOff=!enabled;
+        prefError=enabled?'オンライン設定を保存できませんでした。画像の通信は行いません。':'画像表示は停止しましたが、オフ設定の保存に失敗しました。再保存してください。';
+      }
+    }finally{if(!disposed&&seq===prefRequest&&id===profileId)prefSaving=false;}
+  }
+  $effect(()=>{
+    const id=profileId,enabled=onlineEnabled&&prefOwner===id,ready=manualReady,owner=resultOwner,rows=result?.rows,version=onlineRetry;
+    const keys=enabled&&ready&&owner===id&&result?.limit===displayLimit&&(showArtwork||isCards)&&rows
+      ? rows.slice(0,8).map(rowArtworkKey).filter((k):k is ArtworkKey=>Boolean(k))
+        .filter(k=>!artworkData(artworks[artworkToken(k)]?.data))
+        .map(onlineAlbumKey).filter((k):k is ArtworkKey=>Boolean(k))
+      : [];
+    void loadOnline(id,keys,version);
+  });
+  async function loadOnline(id:string,keys:ArtworkKey[],_version:number){
+    clearOnlineView();
+    const seq=onlineRequest;
+    if(!keys.length||!id)return;
+    const distinct=[...new Map(keys.map(k=>[artworkToken(k),k])).values()].slice(0,8);
+    onlineTotal=distinct.length;onlineBusy=true;
+    await (cancellations.get(id)??Promise.resolve());
+    if(disposed||seq!==onlineRequest)return;
+    runningOwner=id;
+    try{
+      for(let i=0;i<distinct.length;i+=2){
+        if(disposed||seq!==onlineRequest)return;
+        const batch=distinct.slice(i,i+2);
+        let items:OnlineArtworkItem[];
+        try{
+          const response=await onlineArtworkLookup(id,batch);
+          if(!Array.isArray(response.items)||response.items.length!==batch.length)throw new Error('Invalid response');
+          items=response.items;
+        }catch{
+          items=batch.map(key=>({key,source:null,data:null,mbid:null,status:'error'}));
+        }
+        if(disposed||seq!==onlineRequest)return;
+        const chunk:OnlineArtworkMap={};
+        for(let n=0;n<batch.length;n++){
+          const item=items[n];
+          const match=['found','ambiguous','missing','error','disabled'].includes(item?.status)&&item?.key&&artworkToken(item.key)===artworkToken(batch[n]);
+          const valid=match&&(item.status!=='found'||Boolean(onlineImage(item)));
+          const safe:OnlineArtworkItem=valid?item:{key:batch[n],source:null,data:null,mbid:null,status:'error'};
+          chunk[artworkToken(batch[n])]=safe;
+          if(safe.status==='error')onlineFailures++;
+        }
+        onlineItems={...onlineItems,...chunk};onlineCount+=batch.length;
+      }
+    }finally{
+      if(!disposed&&seq===onlineRequest){runningOwner='';onlineBusy=false;}
+    }
+  }
+  function openArtwork(row:Row,trigger:HTMLElement){
+    const key=rowArtworkKey(row);
+    if(!key||!profileId||resultOwner!==profileId)return;
+    artDialog={profile:profileId,title:titleText(row),key,trigger};
+  }
+  async function closeArtwork(){
+    const trigger=artDialog?.trigger;
+    artDialog=null;
+    await tick();
+    if(trigger?.isConnected)trigger.focus();
+  }
   async function refresh(id:string,v:View,opts:Record<string,unknown>,_version:number) {
     const seq=++requestSeq;
-    loading=true;queryError='';result=null;
+    loading=true;queryError='';result=null;resultOwner='';artRequest++;artworks={};manualReady=false;clearOnlineView();
     try{
       const response=await query(id,v,opts);
       if(seq!==requestSeq||disposed)return;
       if(!response||!Array.isArray(response.rows)||!Array.isArray(response.columns))throw new Error('Invalid response');
-      result=response as Result;
+      resultOwner=id;result=response as Result;
       if(v==='wrapped' && Array.isArray(response.years))wrappedYears=response.years;
       if(response.total>0 && opts.offset && response.rows.length===0){offset=0;}
     }catch{if(seq===requestSeq&&!disposed)queryError='集計できませんでした。データまたは条件を確認して再試行してください。';}
@@ -143,10 +305,13 @@
   }
   function navigate(next:View){
     if(next===view)return;
+    artRequest++;artworks={};manualReady=false;clearOnlineView();artDialog=null;
     view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
   }
   function changeProfile(id:string){
     if(busyImport)return;
+    artRequest++;artworks={};manualReady=false;clearOnlineView();resultOwner='';artDialog=null;
+    prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
     profileId=id;offset=0;search='';q='';listId=undefined;year='';wrappedYears=[];statusMessage='';
   }
   async function showCreate(){
@@ -288,6 +453,7 @@
           {/each}
         </div>
       {:else}
+        <ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={prefError} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={()=>onlineRetry++}/>
         <section class="filter-panel" aria-label="表示条件">
           {#if temporal}
             <div class="filter-line">
@@ -337,17 +503,21 @@
             {#if hasChart}<section class="panel chart-panel"><TrendChart rows={result.rows} columns={result.columns} {dark} title={view==='overview'?'月別の再生時間':'月別の観測値'} technical={view==='technical'}/></section>{/if}
             <section class:panel={!isCards} class="results-section" aria-label="集計結果">
               <div class="results-head"><div><span class="eyebrow">{isCards?'CANDIDATES / 候補':'DETAILS / 明細'}</span><h2>{isCards?'候補一覧':hasChart?'数値の詳細':view==='playlists'&&listId!==undefined?'収録曲':meta.label+' 一覧'}</h2></div><span class="count-pill">{number(result.total)} 件</span></div>
-              {#if isCards}<DiscoveryCards rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal}/>
-              {:else}<DataTable rows={result.rows} columns={result.columns} tracks={canTrack} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
+              {#if artworkError}<div class="notice" role="status"><Icon name="info" size={17}/><span>{artworkError}</span><button class="outline-button compact" onclick={()=>artworkEpoch++}>再読み込み</button></div>{/if}
+              {#if isCards}<DiscoveryCards rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork}/>
+              {:else}<DataTable rows={result.rows} columns={result.columns} tracks={canTrack} {showArtwork} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
               {#if result.total>0}
-                <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={offset===0} onclick={()=>offset=Math.max(0,offset-pageSize)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={result.offset+result.rows.length>=result.total} onclick={()=>offset+=pageSize}>次へ<Icon name="chevron" size={16}/></button></div></div>
+                <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={offset===0} onclick={()=>offset=Math.max(0,offset-displayLimit)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={result.offset+result.rows.length>=result.total} onclick={()=>offset+=displayLimit}>次へ<Icon name="chevron" size={16}/></button></div></div>
               {/if}
             </section>
           {/if}
         {/if}
       {/if}
+      {#if artDialog}<ArtworkDialog profileId={artDialog.profile} title={artDialog.title} identity={artDialog.key} displayLocal={artworks[artworkToken(artDialog.key)]} displayOnline={onlineItemFor(artDialog.key,onlineItems)} {onlineEnabled} {onlineBusy} {onError} onClose={closeArtwork} onUpdated={()=>artworkEpoch++}/>{/if}
       <footer class="workspace-footer"><span>LISTENING ATLAS NEXT</span><span>端末内で分析 · 数値は取り込んだ記録に基づきます</span></footer>
     </main>
   </div>
 </div>
+
+
 

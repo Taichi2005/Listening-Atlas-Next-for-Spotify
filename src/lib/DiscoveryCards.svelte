@@ -1,8 +1,15 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import ArtworkThumb from './ArtworkThumb.svelte';
+  import type {ArtworkMap,OnlineArtworkMap} from './artwork';
   import TrackActions from './TrackActions.svelte';
   import {titleText, artistText, trackId, formatCell, type Row} from './model';
   export let rows: Row[];
+  export let artworks:ArtworkMap={};
+  export let onlineItems:OnlineArtworkMap={};
+  export let onlineEnabled=false;
+  export let onlineBusy=false;
+  export let onArtwork:((row:Row,trigger:HTMLElement)=>void)|undefined=undefined;
   export let pending: string[] = [];
   export let onMark: (key: string, value: boolean) => void;
   export let onFind: ((title:string)=>void) | undefined = undefined;
@@ -12,7 +19,7 @@
   {#each rows as row}
     <article class="candidate">
       <div class="candidate-top">
-        <span class="mini-cover"><Icon name="music" size={25}/></span>
+        <ArtworkThumb {row} items={artworks} {onlineItems} {onlineEnabled} {onlineBusy} {onError} large={true} onEdit={onArtwork}/>
         <div class="candidate-title"><h3>{titleText(row)}</h3><p>{artistText(row) || 'アーティスト名なし'}</p></div>
       </div>
       <div class="candidate-meta"><span class="chip">{formatCell(row.source)}</span>{#if typeof row.score === 'number'}<span class="chip">ルール点 {formatCell(row.score)}</span>{/if}</div>
@@ -29,4 +36,6 @@
     </article>
   {/each}
 </div>
+
+
 

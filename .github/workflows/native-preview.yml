@@ -1,7 +1,7 @@
 name: Native preview verification
 on:
   push:
-    branches: ['next', 'next-*']
+    branches: ['main']
   workflow_dispatch:
 permissions:
   contents: read

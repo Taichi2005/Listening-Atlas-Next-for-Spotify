@@ -29,8 +29,9 @@ else:
     matches=list((release/'bundle'/'deb').glob('*.deb'))
     if len(matches)!=1: raise SystemExit('Expected one built .deb')
     payload=[(matches[0],matches[0].name)]
+documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-discovery.png','demo-technical.png','demo-artwork.png')]
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-    for path,rel in payload+[(ROOT/'README.md','README.md'),(notice,notice.name)]:
+    for path,rel in payload+[(ROOT/'README.md','README.md'),(notice,notice.name)]+documentation:
         z.write(path,rel)
 digest=hashlib.sha256(archive.read_bytes()).hexdigest()
 (out/(archive.name+'.sha256')).write_text(f'{digest}  {archive.name}\n',encoding='ascii')

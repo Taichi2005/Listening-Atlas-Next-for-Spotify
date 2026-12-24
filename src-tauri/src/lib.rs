@@ -1,5 +1,8 @@
 mod analysis;
+mod artwork;
 mod ingest;
+mod online_artwork;
+mod online_permissions;
 mod storage;
 
 use serde::Serialize;
@@ -35,7 +38,10 @@ struct Entry {
 type Jobs = Arc<Mutex<VecDeque<Entry>>>;
 struct Atlas {
     root: PathBuf,
+    _instance: std::fs::File,
     jobs: Jobs,
+    online: Arc<online_artwork::OnlineArtwork>,
+    online_permissions: Arc<online_permissions::OnlinePermissions>,
 }
 const STATE_ERR: &str = "処理状態を取得できません。アプリを起動し直してください。";
 async fn blocking<T: Send + 'static>(
@@ -235,6 +241,192 @@ async fn open_track(id: String) -> Result<(), String> {
     })
     .await
 }
+#[tauri::command]
+async fn artwork_lookup(
+    id: String,
+    keys: Vec<artwork::ArtworkKey>,
+    state: State<'_, Atlas>,
+) -> Result<Value, String> {
+    if keys.len() > 16 {
+        return Err("画像一覧の取得件数が多すぎます。".into());
+    }
+    let root = state.root.clone();
+    blocking(move || {
+        let c = storage::connect(&storage::path(&root, &id)?, true)?;
+        artwork::init(&c)?;
+        artwork::lookup(&c, &keys)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn pick_artwork(
+    id: String,
+    key: artwork::ArtworkKey,
+    state: State<'_, Atlas>,
+) -> Result<Option<Value>, String> {
+    let root = state.root.clone();
+    let db = blocking(move || storage::path(&root, &id)).await?;
+    let selected = rfd::AsyncFileDialog::new()
+        .set_title("ローカルのジャケット画像を選択")
+        .add_filter("画像（PNG / JPEG / WebP）", &["png", "jpeg", "jpg", "webp"])
+        .pick_file()
+        .await;
+    let Some(selected) = selected else {
+        return Ok(None);
+    };
+    let path = selected.path().to_path_buf();
+    blocking(move || {
+        let c = storage::connect(&db, true)?;
+        artwork::init(&c)?;
+        artwork::put(&c, &key, &path).map(Some)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn remove_artwork(
+    id: String,
+    key: artwork::ArtworkKey,
+    state: State<'_, Atlas>,
+) -> Result<(), String> {
+    let root = state.root.clone();
+    blocking(move || {
+        let c = storage::connect(&storage::path(&root, &id)?, true)?;
+        artwork::init(&c)?;
+        artwork::remove(&c, &key)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn online_artwork_enabled(id: String, state: State<'_, Atlas>) -> Result<bool, String> {
+    let root = state.root.clone();
+    let p = state.online_permissions.clone();
+    blocking(move || p.enabled(&root, &id)).await
+}
+
+#[tauri::command]
+async fn set_online_artwork(
+    id: String,
+    enabled: bool,
+    state: State<'_, Atlas>,
+) -> Result<(), String> {
+    if !enabled {
+        state.online_permissions.cancel(&id)?;
+    }
+    let root = state.root.clone();
+    let permissions = state.online_permissions.clone();
+    let online = state.online.clone();
+    blocking(move || {
+        let result = permissions.set(&root, &id, enabled);
+        if !enabled {
+            online.clear_profile(&id);
+        }
+        result
+    })
+    .await
+}
+
+#[tauri::command]
+fn cancel_online_artwork(id: String, state: State<'_, Atlas>) -> Result<(), String> {
+    state.online_permissions.cancel(&id)
+}
+
+fn no_online_item(key: &artwork::ArtworkKey, status: &str) -> Value {
+    serde_json::json!({"key":key,"source":null,"data":null,"mbid":null,"status":status})
+}
+
+#[tauri::command]
+async fn online_artwork_lookup(
+    id: String,
+    keys: Vec<artwork::ArtworkKey>,
+    state: State<'_, Atlas>,
+) -> Result<Value, String> {
+    if keys.len() > 8 || serde_json::to_vec(&keys).map_or(true, |v| v.len() > 25000) {
+        return Err("オンライン画像の取得件数が多すぎます。".into());
+    }
+    let root = state.root.clone();
+    let permissions = state.online_permissions.clone();
+    let online = state.online.clone();
+    blocking(move||{
+        let allowed=permissions.begin(&root,&id)?;
+        if !allowed.load(Ordering::Acquire){
+            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+        }
+        let mut permitted=Vec::new();
+        let mut positions=Vec::new();
+        let mut output=keys.iter().map(|k|no_online_item(k,"missing")).collect::<Vec<_>>();
+        {
+            let c=storage::connect(&storage::path(&root,&id)?,false)?;
+            for (index,key) in keys.iter().enumerate() {
+                if online_permissions::known_pair(&c,key)? {
+                    permitted.push(key.clone());positions.push(index);
+                }
+            }
+        }
+        if !allowed.load(Ordering::Acquire){
+            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+        }
+        if permitted.is_empty(){return Ok(serde_json::json!({"items":output}))}
+        let result=online.lookup(&id,&permitted,&allowed)?;
+        if !allowed.load(Ordering::Acquire){
+            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+        }
+        let received=result["items"].as_array().ok_or("オンライン画像の応答を読み取れません。")?;
+        merge_online_items(&mut output,&positions,received)?;
+        Ok(serde_json::json!({"items":output}))
+    }).await
+}
+
+fn merge_online_items(
+    output: &mut [Value],
+    positions: &[usize],
+    items: &[Value],
+) -> Result<(), String> {
+    if positions.len() != items.len() {
+        return Err("オンライン画像の応答件数が一致しません。".into());
+    }
+    for (&i, item) in positions.iter().zip(items) {
+        let target = output
+            .get_mut(i)
+            .ok_or("オンライン画像の応答位置が不正です。")?;
+        if target["key"] != item["key"] {
+            return Err("オンライン画像の作品識別情報が一致しません。".into());
+        }
+        *target = item.clone();
+    }
+    Ok(())
+}
+fn artwork_source_url(mbid: &str) -> Result<String, String> {
+    if !Uuid::parse_str(mbid).is_ok_and(|id| id.to_string() == mbid) {
+        return Err("有効な作品識別IDがありません。".into());
+    }
+    Ok(format!("https://musicbrainz.org/release-group/{mbid}"))
+}
+
+#[tauri::command]
+async fn open_artwork_source(mbid: String) -> Result<(), String> {
+    let url = artwork_source_url(&mbid)?;
+    blocking(move || {
+        open::that_detached(url).map_err(|_| "既定ブラウザーを開けませんでした。".into())
+    })
+    .await
+}
+
+/// Prevent two Next processes from sharing the same data directory and consent state.
+/// Different portable directories remain independent; never terminate another instance.
+fn instance_guard(root: &std::path::Path) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(root)?;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(root.join("instance.lock"))?;
+    file.try_lock().map_err(std::io::Error::other)?;
+    Ok(file)
+}
 pub fn run() {
     tauri::Builder::default()
         .plugin(
@@ -261,13 +453,31 @@ pub fn run() {
             } else {
                 app.path().app_local_data_dir()?
             };
+            let instance = match instance_guard(&root) {
+                Ok(file) => file,
+                Err(e) => {
+                    rfd::MessageDialog::new().set_title("Listening Atlas Next").set_description("同じ保存先で起動中のListening Atlas Nextを閉じてから、もう一度起動してください。保存先の書き込み権限も確認してください。").set_level(rfd::MessageLevel::Warning).show();
+                    return Err(Box::new(e));
+                }
+            };
             app.manage(Atlas {
                 root,
+                _instance: instance,
                 jobs: Default::default(),
+                online: Arc::new(online_artwork::OnlineArtwork::new()),
+                online_permissions: Default::default(),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            online_artwork_enabled,
+            set_online_artwork,
+            online_artwork_lookup,
+            cancel_online_artwork,
+            open_artwork_source,
+            artwork_lookup,
+            pick_artwork,
+            remove_artwork,
             profiles,
             create_profile,
             query,
@@ -283,6 +493,39 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn instance_lock_is_per_storage_directory() {
+        let root = std::env::temp_dir().join(format!("atlas-next-instance-{}", Uuid::new_v4()));
+        let a = instance_guard(&root.join("a")).unwrap();
+        assert!(instance_guard(&root.join("a")).is_err());
+        let b = instance_guard(&root.join("b")).unwrap();
+        drop(a);
+        assert!(instance_guard(&root.join("a")).is_ok());
+        drop(b);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn source_link_is_fixed_and_uuid_only() {
+        assert_eq!(
+            artwork_source_url("00000000-0000-4000-8000-000000000001").unwrap(),
+            "https://musicbrainz.org/release-group/00000000-0000-4000-8000-000000000001"
+        );
+        for url in ["https://example.org", "../x", "javascript:alert(1)"] {
+            assert!(artwork_source_url(url).is_err());
+        }
+    }
+    #[test]
+    fn online_response_keeps_input_positions_and_verifies_keys() {
+        let mut out = vec![
+            serde_json::json!({"key":{"album":"A"},"status":"missing"}),
+            serde_json::json!({"key":{"album":"B"},"status":"missing"}),
+        ];
+        let received = vec![serde_json::json!({"key":{"album":"B"},"status":"found"})];
+        merge_online_items(&mut out, &[1], &received).unwrap();
+        assert_eq!(out[0]["status"], "missing");
+        assert_eq!(out[1]["status"], "found");
+        assert!(merge_online_items(&mut out, &[0], &received).is_err());
+    }
     #[test]
     fn only_track_links() {
         let id = "AAAAAAAAAAAAAAAAAAAAAA";

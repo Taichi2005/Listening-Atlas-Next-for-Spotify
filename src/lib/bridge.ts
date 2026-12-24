@@ -12,3 +12,15 @@ export const query = (id:string,view:string,opts:Record<string,unknown>={}) => i
 export const mark = (id:string,key:string,value:boolean) => invoke<void>('mark',{id,key,value});
 /** Accepts a validated 22-character track ID or Spotify track URI, never an arbitrary URL. */
 export const openTrack = (id:string) => invoke<void>('open_track',{id});
+export interface ArtworkKey { track?:string|null; album?:string|null; artist?:string|null }
+export interface ArtworkItem { key:ArtworkKey; source:'track'|'album'|null; data:string|null }
+/** Images are local, bounded, sanitized PNG data URLs, never external URLs or file paths. */
+export const artworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:ArtworkItem[]}>('artwork_lookup',{id,keys});
+export const pickArtwork = (id:string,key:ArtworkKey) => invoke<Omit<ArtworkItem,'key'>|null>('pick_artwork',{id,key});
+export const removeArtwork = (id:string,key:ArtworkKey) => invoke<void>('remove_artwork',{id,key});
+export interface OnlineArtworkItem { key:ArtworkKey; source:'online'|null; data:string|null; mbid:string|null; status:'found'|'ambiguous'|'missing'|'error'|'disabled' }
+export const onlineArtworkEnabled = (id:string) => invoke<boolean>('online_artwork_enabled',{id});
+export const setOnlineArtwork = (id:string,enabled:boolean) => invoke<void>('set_online_artwork',{id,enabled});
+export const onlineArtworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:OnlineArtworkItem[]}>('online_artwork_lookup',{id,keys});
+export const cancelOnlineArtwork = (id:string) => invoke<void>('cancel_online_artwork',{id});
+export const openArtworkSource = (mbid:string) => invoke<void>('open_artwork_source',{mbid});

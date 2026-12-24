@@ -311,7 +311,7 @@ fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     } else {
         String::new()
     };
-    let body=format!("SELECT {key} entity,{fields},count(*) plays,sum(ms) ms,count(DISTINCT date(ts,'unixepoch','+9 hours')) days,max(count(DISTINCT date(ts,'unixepoch','+9 hours'))-1,0) revisits FROM history{} GROUP BY entity{having}",f.sql());
+    let body=format!("SELECT {key} entity,{fields},CASE WHEN min(media)=max(media) THEN min(media) END artworkMedia,count(*) plays,sum(ms) ms,count(DISTINCT date(ts,'unixepoch','+9 hours')) days,max(count(DISTINCT date(ts,'unixepoch','+9 hours'))-1,0) revisits FROM history{} GROUP BY entity{having}",f.sql());
     let total = cell(
         c,
         &format!(

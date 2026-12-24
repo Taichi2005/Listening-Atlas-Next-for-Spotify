@@ -1,0 +1,70 @@
+import type { ArtworkKey, ArtworkItem, OnlineArtworkItem } from './bridge';
+import type { Row } from './model';
+
+export type ArtworkMap = Record<string, ArtworkItem>;
+export type OnlineArtworkMap = Record<string, OnlineArtworkItem>;
+const id = '[A-Za-z0-9]{22}';
+const trackPattern = new RegExp('^(?:spotify:track:)?'+id+'$');
+const albumPattern = new RegExp('^spotify:album:'+id+'$');
+
+/** Never infer identities from a title. The analysis backend is the only source of unambiguous keys. */
+export function rowArtworkKey(row: Row): ArtworkKey | undefined {
+  if (!row.artworkKey || typeof row.artworkKey !== 'object') return;
+  const value = row.artworkKey as Record<string,unknown>;
+  const track = typeof value.track==='string' && trackPattern.test(value.track) ? value.track : undefined;
+  const album = typeof value.album==='string' && value.album.trim() ? value.album.trim() : undefined;
+  const artist = typeof value.artist==='string' && value.artist.trim() ? value.artist.trim() : undefined;
+  const hasAlbum=!!album && (albumPattern.test(album)||!!artist);
+  if (!track && !hasAlbum) return;
+  return {...(track?{track}:{}),...(hasAlbum?{album,...(artist?{artist}:{})}:{})};
+}
+export function artworkToken(key:ArtworkKey):string {
+  return JSON.stringify([key.track??null,key.album??null,key.artist??null]);
+}
+export function rowArtwork(row:Row,items:ArtworkMap):ArtworkItem|undefined {
+  const key=rowArtworkKey(row);
+  return key ? items[artworkToken(key)] : undefined;
+}
+export function artworkData(data: unknown):string|undefined {
+  // The backend emits only a downscaled PNG. Never let an unvalidated URL become a fetch.
+  if (typeof data!=='string'||data.length>1_000_000||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(data))return;
+  return data;
+}
+export function scopeKeys(key:ArtworkKey):{scope:'track'|'album';key:ArtworkKey;label:string}[]{
+  const scopes:{scope:'track'|'album';key:ArtworkKey;label:string}[]=[];
+  if(key.track)scopes.push({scope:'track',key:{track:key.track},label:'曲個別'});
+  if(key.album&&(key.artist||albumPattern.test(key.album)))scopes.push({scope:'album',key:{album:key.album,...(key.artist?{artist:key.artist}:{})},label:!key.artist&&albumPattern.test(key.album)?'アルバム固有':'同じ名義・盤名で共有'});
+  return scopes;
+}
+export function sourceLabel(source:ArtworkItem['source']|undefined):string {
+  return source==='track'?'曲個別の画像':source==='album'?'アルバム画像':'画像なし';
+}
+
+
+/** Online matching is permitted only for complete, explicit artist/album name pairs. */
+export function onlineAlbumKey(key:ArtworkKey|undefined):ArtworkKey|undefined {
+  if(!key||typeof key.album!=='string'||typeof key.artist!=='string'||!key.album.trim()||!key.artist.trim())return;
+  return {album:key.album.trim(),artist:key.artist.trim()};
+}
+export function onlineItemFor(key:ArtworkKey|undefined,items:OnlineArtworkMap):OnlineArtworkItem|undefined {
+  const album=onlineAlbumKey(key);return album?items[artworkToken(album)]:undefined;
+}
+export function validMbid(mbid:unknown):mbid is string {
+  return typeof mbid==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mbid);
+}
+export function statusLabel(item:OnlineArtworkItem|undefined,eligible:boolean,enabled:boolean,busy:boolean):string {
+  if(!enabled)return 'オンライン画像オフ';
+  if(!eligible)return '名義・盤名が不明';
+  switch(item?.status){
+    case 'found':return artworkData(item.data)&&validMbid(item.mbid)?'代表ジャケット':'画像を表示できません';
+    case 'ambiguous':return '候補が複数／照合保留';
+    case 'missing':return '画像未発見';
+    case 'error':return '取得失敗';
+    case 'disabled':return '取得停止';
+    default:return busy?'画像を照合中':'画像未取得';
+  }
+}
+export function onlineImage(item:OnlineArtworkItem|undefined):string|undefined{
+  return item?.status==='found'&&item.source==='online'&&validMbid(item.mbid)?artworkData(item.data):undefined;
+}
+
