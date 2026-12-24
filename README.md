@@ -1,233 +1,272 @@
-![Listening Atlas Next。聴取履歴を地図のようにたどる、ミント色の等高線の表紙](docs/atlas-cover.svg)
+![Listening Atlas Next — a field guide to your listening history](docs/atlas-cover.svg)
 
 # Listening Atlas Next
 
-**あの頃、何をよく聴いていた？** Spotifyから受け取ったデータを開くと、月ごとの再生時間から当時のランキングや一曲ずつの履歴まで、自分のパソコンでたどれます。アプリへのSpotifyアカウント連携やAPIキーの設定は不要です。
+[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
-**[デスクトップ版をダウンロード →](https://github.com/Taichi2005/Listening-Atlas-Next/releases)**　·　**[Language guide / 言語ガイド](docs/languages.md)**　·　[初回の取り込み](#初回の取り込み)　·　[画面ガイド](#画面ガイド)　·　[ジャケット画像](#ジャケットを表示する)
+**Rediscover the music you have listened to.** Turn your Spotify data export into an interactive, private listening archive on your computer. Explore the rhythm of your days, the tracks you return to and the details behind every recorded play. No Spotify account connection or API key is required.
 
-## ダウンロード
+`v0.5.0 · Preview 7` · `5 UI languages` · `Windows / macOS / Linux`
 
-[Releases](https://github.com/Taichi2005/Listening-Atlas-Next/releases) で使いたいプレビューの **Assets** を開き、OSに合うZIPを選んでください。**Source code** は開発用で、アプリは入っていません。
+**[Download Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
 
-| お使いの環境 | ZIP名の末尾 | 展開したら |
+![Overview in English, using a synthetic five-language test profile](docs/demo-language-en.png)
+
+*All screenshots use fictional data and original test imagery. They contain no actual user's Spotify history or cover artwork fetched from an external service.*
+
+## Download
+
+Choose the ZIP for your operating system. The **Source code** archives on GitHub are for development and do not contain the app.
+
+| Platform | Preview 7 assets | Open after extracting |
 | --- | --- | --- |
-| **Windows · x64** | `Windows-x64.zip` | フォルダーごと展開し、`Listening Atlas Next.exe` を起動。WebView2 Runtimeが必要です。 |
-| **macOS · Apple Silicon** | `macOS-arm64.zip` | 展開した `.app` を「アプリケーション」へ。Intel Mac用ではありません。最小OSは各リリースを参照してください（Preview 1のバイナリ指定はmacOS 11）。 |
-| **Ubuntu 24.04 · x64** | `Linux-x64.zip` | 展開した `.deb` をパッケージインストーラーで開きます。GTK 3・WebKitGTK 4.1が必要です。 |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
 
-Windowsはコード署名なし、macOSはad-hoc署名のみ（Developer ID署名・公証なし）、Linuxのパッケージは署名なしです。**OSの保護を無効にせず**、起動できない場合は各リリースの確認範囲を参照してください。macOS・Linuxのビルド検証と物理デスクトップ上のGUI実機確認は別で、後者は未確認です。Linuxでは0.4.0 Preview 6でCI上の匿名仮想画面起動と空プロフィール初期化も検証済みです。
+See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) for the exact verification scope and OS requirements.
+
+> [!IMPORTANT]
+> This is a preview. The Windows executable and Linux package are unsigned. The macOS app has an ad-hoc signature only, without Developer ID signing or notarization. Windows desktop GUI operation has been tested. GUI launch on physical macOS and Linux desktops remains unverified. Preview 7's Linux CI verified a 25-second synthetic launch on a virtual display (Xvfb) and SQLite `quick_check` for an empty profile, which is not a physical desktop test. **Do not disable your operating system's security protections.**
 
 <details>
-<summary>ダウンロードしたZIPを照合する</summary>
+<summary>Verify the downloaded ZIP</summary>
 
-同じリリースの、ZIPと同名の `.sha256` を開きます。WindowsはPowerShellの `Get-FileHash -Algorithm SHA256 "ZIPのファイル名"`、macOSは `shasum -a 256 "ZIPのファイル名"`、Linuxは `sha256sum "ZIPのファイル名"` で得た64桁と照合してください。一致しないファイルは起動しないでください。照合は破損や取り違えの確認用で、開発者署名の代わりではありません。
+Compare the 64-character SHA-256 hash with the value in its matching `.zip.sha256` file from the same release.
+
+| OS | Command |
+| --- | --- |
+| Windows (PowerShell) | `Get-FileHash -Algorithm SHA256 "filename.zip"` |
+| macOS | `shasum -a 256 "filename.zip"` |
+| Linux | `sha256sum "filename.zip"` |
+
+Do not open a file if the hashes differ. Checksum verification detects damage or a mismatched file; it is not a substitute for developer signing.
 
 </details>
 
-## 表示言語 / Language
+## Get started
 
-**日本語 · English · 简体中文 · 繁體中文 · 한국어** に対応します。アプリ内の「表示言語」で切り替えられ、初期設定は日本語です。「自動」を選ぶと環境の言語を参照し、対応外の場合は日本語になります。
+1. **Request your Spotify data.** Open [Spotify account privacy](https://www.spotify.com/account/privacy/) and request the data packages you need. Preparation may take **days to weeks**.
+2. **Create a profile.** Give it a local name in Next. Use separate profiles for different accounts or family members.
+3. **Import ZIP.** Select the original ZIP files you received, without extracting them. Import up to three at once, or start with just one. The original ZIPs remain unchanged.
 
-言語切替は表示設定だけを変更します。曲名・名義・アルバム名・プレイリスト名・本人補足・Spotifyが提供した値は翻訳せず、記録日時の集計境界（JST）や再生時間・回数・順位・画像取得の同意・保存済みプロフィールは変わりません。5言語の使い方と注意事項は [言語ガイド](docs/languages.md) をご覧ください。WebViewが設定を読み込む前の重複起動／保存先警告だけは5言語をまとめて表示します。 OS標準のファイル選択ボタン・日付入力カレンダーなど、OS側で表示される部分は環境の言語に従うことがあります。
+| What you want to explore | Spotify export |
+| --- | --- |
+| Long-term listening patterns and music you once loved | **Extended streaming history.** The app can show only the records Spotify provides. |
+| Saved music, playlists, ordinary streaming history | **Account data.** Official yearly summaries can be viewed where supplied. |
+| File selection bitrate, connection and output routes | **Technical log information.** Recorded fields depend on the listening environment. |
+
+You can add another type of export later. Ordinary ZIP import rejects a second import of the same type; use a new profile when you request a complete new export. Since v0.4, you can explicitly update only official Wrapped data or technical metrics within an existing profile. When extended history is available, it is the primary history for listening analysis; it is never added to ordinary history.
+
+[Spotify's official guide to your data](https://support.spotify.com/us/article/understanding-your-data/)
 
 <details>
-<summary>5言語の画面を比較する / View the five languages</summary>
+<summary>Update an existing profile without replacing listening history</summary>
 
-Windowsの匿名合成プロフィールを同じ集計条件のまま切り替えた実画面です。以下の名前・数値は試験用の架空データです。
+First confirm that the source data belongs to the same account. Next does not verify account ownership from a ZIP. Back up the profile data folder before updating.
+
+- **Yearly review:** use **Add / update official Wrapped** with the Account ZIP or a standalone `WrappedYYYY.json`. Only official rows for years in the selected source are replaced. Other years, playback history, personal notes, marks and images are preserved. Where an official yearly summary is unavailable, personal notes and independent analysis remain separate.
+- **Technical data:** choose **Update metrics from the same technical ZIP** using the original technical export. Supported measurements, such as device OS, bytes by connection type and duration, can be added. Next checks the previously normalized technical events (including order and duplicates) and all recommendation records (including duplicates), rejecting nonmatching data. This does not establish ownership or byte-for-byte identity of the ZIP. Existing event IDs, records and other sources are preserved.
+- Both updates are transactional. An error or cancellation before confirmation leaves the existing data intact. Source ZIPs are never modified.
+
+</details>
+
+### Language
+
+Select your language in the app: **Japanese, English, Simplified Chinese, Traditional Chinese or Korean**. Japanese is the initial default. The automatic setting follows the environment's language, falling back to Japanese if it is unsupported. Language changes only the interface; your preference is saved.
+
+Track, artist, album and playlist names, personal notes and original data supplied by Spotify are not translated. The aggregation boundaries (JST), listening time, play counts, ranks, cover-art consent and saved profiles are unchanged. The duplicate-launch and storage-location warnings before WebView loads preferences display all five languages together. OS-provided file dialogs and date-picker calendars may follow the system language.
+
+[Language guide](docs/languages.md)
+
+<details>
+<summary>Compare the five interface languages</summary>
+
+These Windows screenshots use the same fictional profile and aggregation conditions.
 
 | 日本語 | English |
 | --- | --- |
-| ![日本語の概要](docs/demo-language-ja.png) | ![English overview](docs/demo-language-en.png) |
+| ![Japanese overview](docs/demo-language-ja.png) | ![English overview](docs/demo-language-en.png) |
 | **简体中文** | **繁體中文** |
-| ![简体中文概览](docs/demo-language-zh-cn.png) | ![繁體中文概覽](docs/demo-language-zh-tw.png) |
+| ![Simplified Chinese overview](docs/demo-language-zh-cn.png) | ![Traditional Chinese overview](docs/demo-language-zh-tw.png) |
 | **한국어** | |
-| ![한국어 개요](docs/demo-language-ko.png) | |
+| ![Korean overview](docs/demo-language-ko.png) | |
 
 </details>
 
-## 初回の取り込み
+## Explore the app
 
-1. **Spotifyに欲しいデータを申請。** [アカウントのプライバシー設定](https://www.spotify.com/account/privacy/) の「お客様のデータのダウンロード」から選びます。準備には**数日から数週間**かかることがあります。すでにZIPを持っていれば次へ。
-2. **Nextで「プロファイルを作成」。** アプリ内だけで使う名前を付けます。家族や別アカウントの履歴は別のプロファイルへ。
-3. **「ZIPを取り込む」を選択。** Spotifyから届いたZIPを**解凍せずに**選びます。一度に最大3つ。1種類だけでも始められます。元のZIPは変更しません。
+Preview 7 (v0.5.0) adds five-language interface text, dates and numbers, analysis labels, progress messages, errors and native file selection. Track, artist, album and individual playback details, separate yearly summaries, expanded technical charts and the zoomable listening timeline from earlier Next releases remain available.
 
-| 見たいもの | Spotifyに申請するデータ |
+| View | Use it to |
 | --- | --- |
-| 数年ぶんの変化、以前よく聴いていた曲 | **拡張ストリーミング履歴**。通常の再生履歴より長い期間を調べたい場合はこちら。表示できるのは提供された記録の範囲です。 |
-| 保存曲、プレイリスト、通常の再生履歴 | **アカウントデータ**。年ごとの振り返りも、公式サマリーが提供されていればここから確認できます。 |
-| ファイル選択時のビットレート、接続・出力経路 | **技術ログ情報**。記録される項目は利用環境により異なります。 |
-
-別の種類は後から追加できます。一般のZIP取込では同じ種類の追加を拒否します。新しいエクスポート全体を取り直したときは、重複を避けるため**新しいプロファイル**を使用してください。ただし、0.4以降は既存プロファイル内の公式Wrapped・技術指標だけを明示的に更新できます。長期履歴があれば再生の主集計にはそちらを使い、通常履歴と足し合わせません。[Spotify公式：データに含まれる項目](https://support.spotify.com/jp/article/understanding-your-data/)
-
-### 既存のプロファイルを更新する
-
-まず、同じアカウントの元資料であることを確認してください。アプリには元ZIPとアカウントの所有者を機械的に照合する仕組みはありません。更新前にデータフォルダーをバックアップしてください。
-
-- **年ごとの振り返り：** 年別画面から公式Wrappedだけを更新できます。通常のAccount ZIPまたは単独の `WrappedYYYY.json` を選びます。選択資料に含まれる各年の公式行だけを入れ替え、別年・再生履歴・メモ・マーク・画像は残します。公式データが提供されていない年は、本人の覚え書きや独自集計を公式結果と分けて表示します。
-- **技術データ：** 以前取り込んだ同じTechnical ZIPを選ぶと、新たに対応した端末OS・回線別取得量・所要時間などを追加できます。元の正規化済み技術観測（イベントの順序・重複を含む）と推薦記録（全件・重複）を照合し、一致しない資料は拒否します（ZIPバイト全体の本人性や同一性を証明するものではありません）。元のイベントIDと既存記録、他の資料は維持します。
-- いずれもトランザクションで処理し、確定前に失敗・取消された場合は更新しません。元ZIPを書き換えません。
-
-## 画面ガイド
-
-**Preview 7（0.5.0）**：5言語の画面表示、日付・数値・集計ラベル、進捗・エラー、ネイティブのファイル選択を追加。0.4.0で追加した次の機能は引き続き利用できます。
-
-**0.4.0**：曲・名義・盤・個々の再生記録の詳細、公式Wrappedと独自年次の分離、技術グラフを整理しました。0.3.0の全域レールと日別拡大も維持しています。
-
-![概要のグラフを上下に比較。上は月別の全域、下は2024年2月の日別に拡大し、下部レールは全域を維持する例](docs/demo-overview.png)
-
-*上：月別で全体を見渡す。下：月を選んで日別に拡大。下の全域レールには月別の全体像が残り、どこを拡大しているかが分かります。*
-
-*0.3の拡大例。0.4でも全域レールは引き続き使えます。*
+| **Overview** | See monthly, weekly and daily charts, top tracks and artists within the selected dates and coverage of each history source. |
+| **Rankings** | Compare listening time, positive-duration plays, plays of at least 30 seconds, repeat listening days and saved status. Open listening details. |
+| **Playback history** | Find a play by date or title. Inspect event source, state and reasons separately from track totals. Times are in JST. |
+| **Library** | Browse saved items. Saving a track does not count as playing it. |
+| **Playlist** | Select a recorded playlist and browse its track order. |
+| **Yearly review** | Compare official Wrapped data, your own confirmed notes and Next's calendar-year analysis without mixing them. |
+| **Discover** | Find saved, playlist or recommendation-log candidates without matching playback records, and songs you may want to revisit. See why each candidate appears. |
+| **Technical data** | Compare observed bitrate, bytes downloaded, output routes and other metrics with their units, counts, denominators and missing values. |
 
 <details>
-<summary>新しい概要の画面例</summary>
+<summary>See the overview dashboard</summary>
 
-![匿名データで実行した0.4の概要。集計、時間1位、資料別範囲と全域レール](docs/demo-dashboard.png)
+![Synthetic v0.4 overview with listening totals, top items, source coverage and full-range rail](docs/demo-dashboard.png)
 
 </details>
 
-*画面写真は匿名合成データの実行画面または明記したUIモックです。曲名・名義・画像・数値は架空で、実利用者の情報を含みません。*
+### From years to days
 
-| 画面 | こんなときに |
+![Monthly listening over the full range above; a daily drill-down for February 2024 below. The monthly range rail remains visible.](docs/demo-overview.png)
+
+*Zoomed timeline example from v0.3, still available in the current release.*
+
+The **30 days** and **90 days** buttons count backwards from today. If an older export has no recent events, use **Last 30 recorded days** or **Last 90 recorded days**, based on your latest recorded date.
+
+1. Drag either handle of the **Full-range rail (monthly)** in Overview. Move the selection or use Ctrl + the mouse wheel to adjust it.
+2. Select a monthly or weekly bar or label to see the days that fall within both the active zoom range and date filter.
+3. For keyboard access, specify the dates and **Granularity**, then choose **Show range**. You can also select a month or week and choose **View daily** from the controls or details table.
+4. Choose **Previous range** to step back or **Reset to full range** to return to the full range under the current date and media filters.
+
+Automatic granularity uses daily buckets for up to 62 days, weekly for 63–126 days (weeks begin on Monday), and monthly for 127 days or more. Aggregation uses Japan Standard Time; playback is not apportioned across midnight. Actual 0 ms records, no records, out-of-coverage dates and unknown duration are distinct. Missing durations are never filled with zero; a partially known bucket totals only the known durations.
+
+### Listening details
+
+Open a track, artist, album or individual playback event from the history and ranking views. See first and last recorded play, selected-period and all-recorded-history statistics, total time, positive plays, plays of at least 30 seconds, distinct listening days, source evidence, saved and playlist status, and month/year changes.
+
+A valid track URI identifies that track. The exact title/artist/album combination used when an ID is absent is not proof of an identical recording. Individual playback-event details are separate from the track aggregate. Spotify buttons appear only when a valid track, artist or album ID is available and open the official page in your browser only when clicked. The app does not play music.
+
+<details>
+<summary>See track and event details</summary>
+
+![Fictional track details with recorded dates, counts, source, saved status, playlist and URI](docs/demo-detail.png)
+
+</details>
+
+### Yearly review
+
+Jump directly to **Official Wrapped**, **History analysis** or **Personal notes** below the year selector. These sections are deliberately separate:
+
+- **Official Wrapped:** displays the supplied ranks and values as recorded. Spotify's official periods and methodology may differ from calendar-year analysis ([how 2025 Wrapped is made](https://newsroom.spotify.com/2025-12-03/how-your-wrapped-is-made/)). An unknown name stays unknown; available rank, ID and value remain visible.
+- **History analysis:** Next's calendar-year statistics from the imported primary playback history.
+- **Personal notes:** add, edit or remove your own confirmed observations stored in the local profile, even for years without an official export. Notes never overwrite official ranks or values. When a note is attached to an official rank, identifiers must match.
+
+<details>
+<summary>How source names and official identifiers are handled</summary>
+
+- Imported local names are used only if a unique match for the same URI can be confirmed. Multiple names for one URI remain unresolved, with the rank, ID and listening details retained.
+- Daylist concept terms are shown only as **reference candidates** when the year, exact concept ID and unique mapping match. They are not official genre names.
+- 2025 Club and Role codes are explained only when they match names published in Spotify's [Wrapped hub](https://newsroom.spotify.com/2025-wrapped/) and [official Club guide](https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/). Unknown codes and other years are not inferred.
+- Information absent from the official export, including personal observations recorded from a screenshot, remains a personal note, not an official value.
+
+![Fictional 2025 view separating calendar-year statistics, official data and user-entered genre notes](docs/demo-year.png)
+
+</details>
+
+### Discover
+
+An **Unplayed candidates** result means that the imported records contain no matching play; it does not prove you have never heard that song. Marks are stored only in the current profile.
+
+<details>
+<summary>See discovery candidates and reasons</summary>
+
+![Synthetic dark-mode discovery view during an HTTP 429 pause, retaining manual and previously retrieved artwork](docs/demo-discovery.png)
+
+*Mock pause example from v0.2.1. Already retrieved and manually selected images remain visible. The test shortens the wait; real waits are at least 60 seconds, depending on the service and cause.*
+
+</details>
+
+### Technical data
+
+| What to compare | Units and interpretation |
 | --- | --- |
-| **概要** | 月・週・日グラフ、選択範囲の上位曲・名義、長期と通常の資料別範囲を確認する。 |
-| **ランキング** | 再生時間・正の記録数・30秒以上・再聴日数・保存などを比較し、作品の聴取詳細を開く。 |
-| **再生履歴** | 日付や曲名で当時の記録を探し、曲の集計と個々のイベントの出典・状態・理由を別々に見る。時刻はJST。 |
-| **ライブラリ** | 保存してある曲を確認する。保存しただけの曲は再生回数に含まれない。 |
-| **プレイリスト** | リストを選んで収録曲を順番に見る。 |
-| **年ごとの振り返り** | 公式Wrapped、本人が確認して入力した補足、Nextの暦年集計を別々に見る。 |
-| **発掘** | 保存・リスト・推薦ログにあるが再生記録に見当たらない曲や、しばらく聴いていない曲を、候補の理由と一緒に見る。 |
-| **技術データ** | ビットレート・データ取得量・出力経路などをグラフで比較する。母数、観測数、欠測、単位も確認する。 |
+| File selection and Wi-Fi/mobile settings | Selected and desired values in **kbps**. Settings do not measure perceived audio quality. |
+| Data retrieval | Download events by path and by connection type in **MiB** (1 MiB = 1,048,576 B). These are separate classifications, not an estimate of total network usage or effective transfer speed. |
+| Output, device and connection | Counts of output-route segments, device types in the primary history, connection and device-transfer result events, using their respective records. |
+| Latency and errors | Durations in **ms** and counts of interruptions, retries, errors and critical flags. The app does not infer causes. |
 
-### 曲の聴取詳細・年ごとの振り返り
+A composition chart represents 100% of the eligible events, including the unrecorded category. Desired and selected bitrate, OS and routes are compared only when the evidence appears within the same event. Newly supported metrics may be missing in older profiles; use the technical ZIP update procedure to add them.
 
-履歴・ランキングなどの曲の詳細では、初回と最終、選択期間と全記録期間、時間・正の記録・30秒以上・異なる再生日、根拠の資料／保存・プレイリストの状態、月・年の変化を確認できます。IDがある曲はそのURIだけで照合し、ID不明の場合の厳密な項目名の組み合わせは同一作品の証明ではないことを明示します。個々の再生記録も詳細を開けます。Spotifyへのリンクは有効な曲・アーティスト・アルバムIDがある場合だけ表示し、クリック時だけ公式ページを開きます。自動再生はありません。
+In **Trends** and **Latency & errors**, change **Technical granularity** between daily, weekly and monthly (JST, Monday-start weeks). Time series show up to the latest 200 periods, respect the date filter and are independent of table search and pagination. A measured zero stays zero; a period without an eligible denominator stays blank. Missing fields in composition charts are included as an unrecorded category. Expand **Chart values and observation denominators** for exact values, observed and eligible counts, missing values, minimum and maximum. Scroll the table horizontally when needed.
+
+Do not treat separately recorded events as one playback without matching evidence, or use settings to infer audible quality, effective speeds or error causes.
 
 <details>
-<summary>画面例：作品と記録の聴取詳細</summary>
+<summary>See chart composition and observation counts</summary>
 
-![匿名の曲詳細ウィンドウ。記録期間、再生、30秒以上、根拠の資料、保存・プレイリスト、作品URI](docs/demo-detail.png)
+![Synthetic weekly file-selection bitrate composition; selected data point, observed and eligible counts, unrecorded category and exact table](docs/demo-technical.png)
 
 </details>
 
-年度選択のすぐ下から **公式Wrapped・履歴集計・本人補足** の各見出しへ直接移動できます。年別画面は、提供された**公式Wrapped**、**自分で記録・修正・削除できる本人補足**、**取り込まれた主履歴からNextが計算した暦年別統計**を別々に表示します。公式順位や数値を補足や推計で上書きしません。Spotifyの公式期間や集計基準は暦年と異なる場合があります（[2025 Wrappedの集計基準](https://newsroom.spotify.com/2025-12-03/how-your-wrapped-is-made/)）。名称がない公式項目は順位・ID・値があれば残し、他の名前を推測しません。
+## Online cover art
 
-- 同一URIで一意の取込済み名が確認できる場合だけ、ローカル照合結果を表示します。
-- Daylistの概念語は、同年・同じ概念ID・一意の対応だけを**参考候補**として示し、公式ジャンル名とは区別します。
-- 2025 ClubとRoleのコードは、[Spotify公式Wrappedハブ](https://newsroom.spotify.com/2025-wrapped/) および [公式Club説明](https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/) に掲載の名称辞書に一致するときだけ説明します。未確認コードや別年への推定はしません。
-- 本人補足はローカルのプロフィールに保存され、公式データ未提供の年も記録できます。公式順位に紐付ける場合、識別子の一致が必要です。公式資料からは提供されない項目や、今年の画像を見て入力した覚え書きを公式値扱いしません。
+Artwork is optional and initially **off** for each profile. Open **Artwork settings**, then choose **Show online cover art** to match albums in the current page. Your own manually assigned image takes priority.
 
-<details>
-<summary>画面例：年別の独自集計・公式Wrapped・本人補足</summary>
+![Artwork details with a geometric test image, representative-cover explanation and source link](docs/demo-artwork.png)
 
-![匿名の2025年表示。独自暦年の集計と別の公式記録、本人が入力した架空のジャンル名を明示的に区別](docs/demo-year.png)
+*The geometric image is a test illustration, not downloaded album artwork.*
 
-*同一URIに複数の記録名称がある場合は名称不明として順位・ID・聴取詳細を残します。架空の本人補足に公式識別子の根拠を付けています。*
-
-</details>
-
-### 月ごとのグラフから、気になる日まで
-
-上部の「30日」「90日」は今日を基準にします。古いエクスポートを分析する場合は、**「末尾30日」「末尾90日」**で記録の最終日を基準に表示できます。
-
-1. 「概要」の **全域レール（月別）** の両端をドラッグします。選択範囲の移動や Ctrl＋ホイールでも調整できます。
-2. 月・週の棒またはラベルをクリックすると、現在のズーム範囲と日付条件が重なる日を**日別**で表示します。
-3. キーボードでは開始日・終了日と「粒度」を指定して **「範囲を表示」**。月・週の選択欄や数値詳細の「日別へ」でも掘り下げられます。
-4. **「前の範囲へ」**で一つ前に、**「全域に戻す」**で現在の日付・種別条件の全域に戻ります。
-
-粒度を「自動」にすると、選んだ範囲に合わせて日別（62日以下）・週別（63〜126日、月曜始まり）・月別（127日以上）へ切り替わります。日本時間で記録を集計し、日付をまたいだ再生の配分は推定しません。0として表示するのは実測0msの記録がある場合だけです。「記録なし」「観測範囲外」「時間不明」は別の状態として表示し、いずれも0で補いません。一部の再生時間が不明な場合は、判明している時間だけを合計します。
-
-<details>
-<summary>画面例：発掘で候補の理由を見る</summary>
-
-![ダークテーマの発掘。匿名モックのHTTP 429で取得を停止しても、手動・取得済み画像や出所、ルール点、根拠を保持](docs/demo-discovery.png)
-
-*0.2.1で追加した停止動作の例です。通信停止中も手動画像と取得済み画像を表示しています。テスト上の待機時間は短縮しています（実際の待機時間は最低60秒で、外部サービスの指定や原因に応じます）。*
-
-「未記録」は、取り込んだ記録に一致する再生が見つからないという意味です。一度も聴いたことのない曲とは限りません。気になった曲に付けた印はそのプロファイル内だけに保存されます。
-
-</details>
-
-<details>
-<summary>画面例：技術データで観測数と母数を読む</summary>
-
-![匿名の選択ファイルビットレートの週別100%構成と、選択点の根拠・観測数・対象数・未記録、数値表](docs/demo-technical.png)
-
-技術データは、次のような記録を期間ごとに見比べられます。
-
-| 指標の例 | 単位・読み方 |
+| | What happens |
 | --- | --- |
-| ファイル選択とWi-Fi・モバイル設定 | 選択値・希望値などを **kbps** で比較。設定値は実際に聴こえた音質ではありません。 |
-| データ取得量 | Downloadイベントの経路別・回線別の **MiB**（1 MiB = 1,048,576 B）。別の分類軸で、全通信量や実効速度は推計しません。 |
-| 出力・端末・接続 | 出力経路の報告区間、主履歴の端末種別、接続方式・機器間の転送結果をそれぞれの記録件数で表示。 |
-| 品質・エラー | 所要時間 **ms** と、途切れ・再試行・エラー・重大フラグなどの報告件数。原因を推定するものではありません。 |
+| **Sent** | Necessary artist and album names to [MusicBrainz](https://musicbrainz.org/); confirmed release-group IDs to [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive) and its Internet Archive delivery service. Your IP address is visible to the services. |
+| **Not sent** | Original ZIPs, profile names, Spotify IDs or credentials, playback dates or counts, complete history, manually chosen images or audio. |
+| **Limits** | No bulk sweep of your library. At most eight unique albums per displayed page, processed in order; MusicBrainz queries stay at or below one per second. |
+| **Source and limits of identification** | The **Source** link opens the corresponding MusicBrainz release group. A representative cover may differ from the country, edition or reissue you listened to. Ambiguous matches, not-found results and failures keep the default icon. |
+| **Opt out** | The automatic cache is in memory only, valid for 30 minutes, and cleared when the app exits. **Turn off** stops automatic retrieval and clears that profile's automatic cache; manual artwork stays. Requests already sent cannot be recalled. |
 
-構成比グラフは各イベント種別の対象数と未記録を含めた全内訳で100%を表します。ビットレートの希望値と選択値、OS・経路などは同一イベント内で根拠を確認できる場合だけ比較します。新指標が未取込のプロフィールでは欠測表示となり、「既存のプロファイルを更新する」の手順で補えます。
+Artwork belongs to its respective rights holders. Being able to display an image does not grant permission to redistribute it.
 
-「時間推移」や「遅延・エラー」では、**「技術粒度」** を日別・週別・月別に切り替えられます（日本時間、週は月曜始まり）。日付の絞り込みを反映し、明細表の検索・ページ移動とは独立しています。時系列は最大で直近200期間を表示します。各グラフの **「グラフの数値・観測母数」** から値・観測数・対象数・欠測・最小・最大を確認できます（必要に応じて表を横にスクロール）。測定された0は0、分母そのものがない期間は空白で表します。構成比の欠測は未記録区分として母数に含めます。イベント同士を根拠なしに結び付けて、聴感上の音質・実効速度・エラー原因を推定しません。
+### If online retrieval pauses
+
+| Status | Meaning |
+| --- | --- |
+| **Attempted retrieval errors** | An actual request was attempted and failed. |
+| **Not checked** | The subsequent requests were stopped; this does not mean no cover exists. |
+| **Not found / Unverified matches** | The lookup completed but the cover was unavailable or the match was uncertain. |
+
+Access restrictions (HTTP 429/503), timeouts and connection failures pause the provider. Changing pages or profiles, or restarting Next with the same storage location, does not clear the pause. Once the waiting period ends, press **Retry** manually; the app does not automatically resend. Cached artwork within its lifetime, manual images and history analysis remain available. **Show 40 records** displays more rows without new image lookups.
+
+**Verified scope:** a public sample lookup returned HTTP 503 with `X-RateLimit-Zone: global`, confirming a service-wide temporary restriction. An older version could count albums not yet checked as failures. The v0.2.1 synthetic test reproduced the condition, distinguished one attempted error from seven unqueried albums, and verified pause and manual retry. Successful real cover-art retrieval from the live service remains unverified. Next cannot remove a provider's restriction.
+
+<details>
+<summary>Use, replace or remove a manually selected image</summary>
+
+Select the track or album thumbnail, open **Artwork details → Advanced settings · Manage manual artwork → Choose artwork**. A **Track only** image overrides one **Shared by matching artist and album**. To distinguish same-named editions, use Track only; where an album ID exists, Album-specific is available. Artwork cannot be assigned without sufficient identifying information.
+
+PNG, JPEG and WebP still images are supported: up to 8 MiB, up to 6,000 px per side and up to 12 megapixels. Next stores a proportionally resized PNG up to 360 px on its longest side within that profile's database, without storing the original file, filename, path or EXIF metadata. Manual artwork is not sent to external services.
+
+**Remove artwork** removes the application's association without changing the original file. It does not guarantee secure erasure from database free space or existing backups.
 
 </details>
 
-## ジャケットを表示する
+## Privacy and storage
 
-**画像を一枚ずつ用意する必要はありません。** 初期状態はオフです。使いたいプロファイルで **「オンラインのジャケット画像を表示」** を選ぶと、表示中のアルバムを自動で照合します。手動で設定した画像があればそちらを優先します。
-
-![「画像の詳細」で代表ジャケットと出典を確認する画面。オンライン画像の代わりに架空の幾何学模様を使用](docs/demo-artwork.png)
-
-*画面例の図形はテスト用に描いたもので、外部から取得したジャケットではありません。*
-
-- **照合先：** [MusicBrainz](https://musicbrainz.org/) に、その画面で必要な**アーティスト名とアルバム名**を送ります。一致した作品グループのIDを使い、[Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive)・配信先のInternet Archiveから画像を取得します。通信先には通常の通信と同様にIPアドレスも伝わります。
-- **送らないもの：** 元ZIP、プロファイル名、SpotifyのID・認証情報、再生日時・回数、全履歴、手動で選んだ画像。全ライブラリの一括照合はしません。同じ盤はまとめて、表示ページにつき最大8件を順に処理します。MusicBrainzへの問い合わせは1秒に1件以下です。
-- **出典と限界：** 項目の「出典」からMusicBrainzの該当作品を開けます。画像は作品を代表する一枚で、聴いた国・版・再発盤のジャケットと一致する保証はありません。候補が複数ある、未発見、通信失敗などの場合は既定アイコンのままです。取得に失敗したときと、通信自体を行っていないときは、別の状態として表示します。
-- **保存と停止：** 自動取得画像のキャッシュはメモリ内のみで、有効期間は30分です。アプリ終了時に消えます。「オフにする」で自動取得を止め、そのプロファイルの自動画像キャッシュを消します。手動画像は残ります。ただし、送信済みの照会を取り消すことはできません。画像の権利は各権利者に帰属し、表示できることは転載の許可を意味しません。
-
-### オンライン取得が一時停止したとき
-
-- **実試行エラー**：実際に問い合わせたものの、通信エラーなどで取得できなかった盤。
-- **未照会**：後続の問い合わせを止めているため、まだ結果が分からない盤。「画像がない」という意味ではありません。
-- **未発見 / 照合保留**：検索・照合の結果を確認できたものの、画像が見つからないか、同定が不確かで表示できない盤。
-
-アクセス制限（429・503）、タイムアウト、接続失敗などで、外部サービスへの取得を一時停止します。別のプロファイルやページに移っても、同じ保存先でアプリを再起動しても停止状態を引き継ぎます。待機期限を過ぎても自動では再送しません。表示された期限を過ぎてから、**「再試行」**を押してください。キャッシュに残る取得済み画像、手動画像、履歴の集計は引き続き使えます。**「集計を40件表示」**なら新たな画像照会をせず、一覧を広く見られます。
-
-**確認状況：** 公開サンプルの照会では、MusicBrainz が HTTP 503 と `X-RateLimit-Zone: global` を返し、サービス全体の一時的な利用制限を確認しました。旧版には、まだ照会していない盤まで失敗数に含まれる場合がありました。0.2.1の匿名合成テストでは、同様の503を再現し、実試行エラー1件と未照会7件の区別・一時停止・手動再開を確認しました。実サービスからジャケットを取得できるところは未確認です。アプリ自体でサービス側の利用制限を解除できるわけではありません。
+Listening analysis and search take place on your device, separately from optional artwork lookup. The public repository, distribution archives and this page contain no user Spotify ZIP, profile database, personal ranking, personal image or external-service cover art. There is no telemetry or app-managed auto-update. Official Spotify pages open in your default browser only when you choose a button for a valid track, artist or album ID. No in-app playback.
 
 <details>
-<summary>補助機能：自分の画像を使う・差し替える・解除する</summary>
+<summary>Storage locations, backups, removal and portable launch</summary>
 
-曲やアルバムのサムネイルを押し、「画像の詳細」→「補助設定 · 手動画像を管理」→「画像を選ぶ」。**曲個別**の画像は、**同じ名義・盤名で共有**した画像より優先されます。同名の別盤を分けたいときは曲個別を、アルバムIDが分かる項目では「アルバム固有」を使えます。識別情報が足りない項目には設定できません。
-
-PNG・JPEG・WebPの静止画に対応（8 MiB以下、各辺6,000 px以下、1,200万画素以下）。縦横比を保った長辺最大360 pxのPNGを、そのプロファイルのDBに保存します。元ファイル・ファイル名・パス・EXIF情報は保存しません。手動画像は外部に送信しません。
-
-「画像を解除」で消すのはアプリ内の設定です。元ファイルは変更しません。DBの空き領域や作成済みのバックアップからの完全消去を保証する操作ではありません。
-
-</details>
-
-## プライバシーと保存先
-
-聴取履歴の集計・検索は端末内で完結し、オンライン画像の照合とは別です。公開ソース・配布版・このページには、利用者のSpotify ZIP、プロファイルDB、個人のランキングや画像、APIから取得した実際のジャケットを含めません。テレメトリーやアプリ独自の自動更新もありません。有効な曲・名義・アルバムIDがある項目で自分でSpotifyへのボタンを選ぶと、対応する公式ページを既定ブラウザーで開きます。アプリ内での再生はありません。
-
-<details>
-<summary>保存先・バックアップ・削除・ポータブル起動</summary>
-
-| OS | 標準のデータフォルダー |
+| OS | Default data directory |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\local.listeningatlas.next` |
 | macOS | `~/Library/Application Support/local.listeningatlas.next` |
 | Linux | `${XDG_DATA_HOME:-~/.local/share}/local.listeningatlas.next` |
 
-プロファイルごとにSQLiteデータベースを分けます。暗号化保管庫ではないので、共有PCではOSのユーザーアカウントも分けてください。バックアップはアプリを終了し、上のフォルダー全体をコピーします。使っている最中のDBだけをコピーしないでください。
+Each profile has a separate SQLite database. These are not encrypted vaults; use separate OS accounts on a shared computer. To back up your data, exit the app and copy the entire data folder, not just the live database.
 
-書き込み可能な場所の実行ファイルに `--portable` を付けると、プロファイルのデータを実行ファイルの隣の `ListeningAtlasNext.Data/` に保存します。WebViewのキャッシュや表示設定はOS側に残る場合があります。全プロファイルを消すには終了後、**該当するNext専用データフォルダーだけ**を削除します。元ZIPには影響しません。
+Run an executable in a writable location with `--portable` to store profile data beside it in `ListeningAtlasNext.Data/`. WebView caches and display preferences may remain in OS storage. To remove all profiles, quit Next and delete only the appropriate Next-specific data directory. The original export ZIPs are unaffected.
 
 </details>
 
+## Development and verification
+
 <details>
-<summary>開発環境・ビルド・CI</summary>
+<summary>Build from source</summary>
 
-画面は **Svelte 5 / TypeScript / Vite**、グラフは **Apache ECharts**、デスクトップ部分は **Tauri 2 / Rust**、保存先は **SQLite** です。ファイル選択や集計はRust側が担当します。
+The UI uses **Svelte 5, TypeScript and Vite**; charts use **Apache ECharts**; the desktop runtime uses **Tauri 2 and Rust**, backed by **SQLite**. Rust handles file selection and aggregation.
 
-[OS別のTauri前提環境](https://v2.tauri.app/start/prerequisites/) と [固定のRustツールチェーン](rust-toolchain.toml)、Node.js 24、pnpm 11.25.0を用意し、リポジトリのルートで実行します。
+Install the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/), the [pinned Rust toolchain](rust-toolchain.toml), Node.js 24 and pnpm 11.25.0. Run from the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -237,18 +276,24 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 pnpm exec tauri dev
 ```
 
-リリース用のビルドは各OSで `node scripts/native-build.mjs portable`（Windows）、`node scripts/native-build.mjs app`（macOS）、`node scripts/native-build.mjs deb`（Linux）。[CIの定義](.github/workflows/native-preview.yml) と [実行履歴](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml) で、3環境のビルドと匿名の合成データを使った検証範囲を確認できます。CI通過は実機GUI・署名・公証の保証ではありません。
+To build release candidates on the corresponding OS:
+
+- Windows: `node scripts/native-build.mjs portable`
+- macOS: `node scripts/native-build.mjs app`
+- Linux: `node scripts/native-build.mjs deb`
+
+See the [CI workflow](.github/workflows/native-preview.yml) and [verification runs](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml) for the three-platform builds and anonymous synthetic tests. [Preview 7's CI run](https://github.com/Taichi2005/Listening-Atlas-Next/actions/runs/51683511862) passed on all three platforms. Verification recorded 133 passing Rust tests (2 ignored), 700 UI conditions and 400 independently checked conditions, and a comparison of 70,508 previous values across 26 native IPC responses. Tests used synthetic records, not personal listening histories. Passing CI does not guarantee physical GUI operation, developer signatures or notarization.
 
 </details>
 
 <details>
-<summary>ライセンス・既知の制約・不具合報告</summary>
+<summary>Project independence, notices, known limits and issue reports</summary>
 
-- Nextは旧Listening Atlasと独立した新規プロジェクトです。旧版の表示や使い勝手から学びつつコード・資産は独立して実装し、旧版への上書きやデータ移行は不要です。Spotifyの公式アプリではありません。
-- 使用ライブラリごとのライセンス通知は各配布ZIPの `THIRD_PARTY_NOTICES.txt` に同梱しています。この通知はNext本体の再利用条件を定めるものではありません。
-- 振り返り・発掘・技術データは、エクスポートに該当する記録がなければ表示できません。欠測はゼロや低評価とは区別します。
-- [不具合を報告する](https://github.com/Taichi2005/Listening-Atlas-Next/issues) ときは、OS、アプリの版、操作手順を添えてください。**個人のZIP、DB、ログ原文、履歴や名前が写った画像は添付しないでください。**
+- Next is a separate project from the original Listening Atlas. Its code and assets were developed independently, informed by lessons about the original interface and usability. You do not need to overwrite or migrate the original app. Next is not an official Spotify app.
+- Each distribution includes `THIRD_PARTY_NOTICES.txt` for the libraries used. These notices do not establish reuse terms for Next itself.
+- Yearly review, Discover and Technical data can only display what the export provides. Missing data is distinct from zero and a negative evaluation.
+- To [report an issue](https://github.com/Taichi2005/Listening-Atlas-Next/issues), include your OS, Next version and reproduction steps. **Do not attach personal ZIPs, databases, raw logs or screenshots showing your history or names.**
 
 </details>
 
-[配布版と変更履歴](https://github.com/Taichi2005/Listening-Atlas-Next/releases)　·　[画像付きREADMEをGitHubで読む](https://github.com/Taichi2005/Listening-Atlas-Next#readme)
+[Release notes and downloads](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [Read this guide with images on GitHub](https://github.com/Taichi2005/Listening-Atlas-Next#readme)
