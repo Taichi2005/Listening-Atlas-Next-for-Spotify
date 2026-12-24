@@ -1,0 +1,9 @@
+{
+  "identifier": "main",
+  "description": "Local main window only. No JavaScript filesystem, dialog, shell or remote permissions.",
+  "windows": [
+    "main"
+  ],
+  "local": true,
+  "permissions": []
+}

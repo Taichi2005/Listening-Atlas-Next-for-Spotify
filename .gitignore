@@ -1,0 +1,17 @@
+/node_modules
+/.pnpm-store
+/dist
+/src-tauri/target
+/src-tauri/gen
+/artifacts
+/.qa
+/.tools
+*.sqlite*
+*.zip
+.env
+.DS_Store
+__pycache__/
+*.py[cod]
+*.sqlite3*
+ListeningAtlasNext.Data/
+.env.*

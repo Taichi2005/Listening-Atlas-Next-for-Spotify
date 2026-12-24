@@ -1,0 +1,353 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, type Profile, type Job } from './lib/bridge';
+  import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number } from './lib/model';
+  import Icon from './lib/Icon.svelte';
+  import Sidebar from './lib/Sidebar.svelte';
+  import Empty from './lib/Empty.svelte';
+  import Stats from './lib/Stats.svelte';
+  import DataTable from './lib/DataTable.svelte';
+  import TrendChart from './lib/TrendChart.svelte';
+  import DiscoveryCards from './lib/DiscoveryCards.svelte';
+
+  const pageSize = 40;
+  let profileList = $state<Profile[]>([]);
+  let profileId = $state('');
+  let profilesLoading = $state(true);
+  let profileError = $state('');
+  let creating = $state(false);
+  let createBusy = $state(false);
+  let newName = $state('');
+  let createInput = $state<HTMLInputElement>();
+  let createTrigger = $state<HTMLButtonElement>();
+  let view = $state<View>('overview');
+  let result = $state<Result | null>(null);
+  let loading = $state(false);
+  let queryError = $state('');
+  let statusMessage = $state('');
+  let offset = $state(0);
+  let refreshId = $state(0);
+  let search = $state('');
+  let q = $state('');
+  let from = $state('');
+  let to = $state('');
+  let preset = $state('all');
+  let media = $state('');
+  let group = $state('track');
+  let metric = $state('plays');
+  let sort = $state('newest');
+  let year = $state('');
+  let wrappedYears = $state<number[]>([]);
+  let listId = $state<number | undefined>(undefined);
+  let techSection = $state('metrics');
+  let techMetric = $state('bitrate_bps');
+  let discoverySection = $state('new');
+  let job = $state<Job | null>(null);
+  let jobId = $state('');
+  let picking = $state(false);
+  let cancelling = $state(false);
+  let pendingMarks = $state<string[]>([]);
+  let theme = $state<Theme>('system');
+  let systemDark = $state(false);
+  let dark = $derived(theme==='dark' || (theme==='system' && systemDark));
+  let meta = $derived(views.find(v=>v.id===view)!);
+  let temporal = $derived(['overview','rankings','history','technical'].includes(view));
+  let searchable = $derived(['rankings','history','library','playlists'].includes(view));
+  let dateError = $derived(!validDate(from)||!validDate(to)||(from&&to&&from>to) ? '開始日と終了日を正しく入力してください。' : '');
+  let currentProfile = $derived(profileList.find(p=>p.id===profileId));
+  let jobRunning = $derived(Boolean(jobId && (!job || job.phase==='running')));
+  let busyImport = $derived(picking||jobRunning);
+  let canTrack = $derived(view==='history'||view==='library'||view==='wrapped'||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
+  let isCards = $derived(view==='discovery'&&['new','unlabelled','rediscovery'].includes(discoverySection));
+  let hasChart = $derived(view==='overview'||(view==='technical'&&techSection==='series'));
+  let requestSeq=0;
+  let disposed=false;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const techMetrics = [
+    ['bitrate_bps','選択ファイルのビットレート'],
+    ['target_bitrate_bps','選択目標ビットレート'],
+    ['wifi_bps','Wi-Fi 希望ビットレート'],
+    ['cellular_bps','モバイル回線 希望ビットレート'],
+    ['selected_wifi_bps','選択 Wi-Fi 設定'],
+    ['selected_cellular_bps','選択モバイル回線設定']
+  ];
+  const techSections=[['metrics','指標'],['series','月ごとの推移'],['network','回線'],['routes','出力経路'],['devices','デバイス']];
+  const discoverySections=[['new','未記録候補'],['unlabelled','曲名なし'],['rediscovery','再発掘'],['unverified','照合保留'],['evaluation','評価の目安']];
+  const themeChoices: {value: Theme;icon: string;label: string}[] = [
+    {value:'system',icon:'system',label:'システムに合わせる'},
+    {value:'light',icon:'sun',label:'ライト'},
+    {value:'dark',icon:'moon',label:'ダーク'}
+  ];
+
+  function setTheme(t:Theme) {
+    theme=t; try{localStorage.setItem('atlas-next-theme',t);}catch{}
+  }
+  async function loadProfiles() {
+    profilesLoading=true;profileError='';
+    try{
+      profileList=await profiles();
+      if(!profileList.some(p=>p.id===profileId)) profileId=profileList[0]?.id??'';
+    }catch{profileError='プロファイル一覧を取得できません。再試行してください。';}
+    finally{profilesLoading=false;}
+  }
+  onMount(()=>{
+    try {
+      const t=localStorage.getItem('atlas-next-theme');
+      if(t==='light'||t==='dark'||t==='system') theme=t;
+    }catch{}
+    const m=matchMedia('(prefers-color-scheme: dark)');
+    systemDark=m.matches;
+    const update=(e:MediaQueryListEvent)=>systemDark=e.matches;
+    m.addEventListener('change',update);
+    void loadProfiles();
+    return ()=>{disposed=true;requestSeq++;clearTimeout(pollTimer);m.removeEventListener('change',update);};
+  });
+  $effect(()=>{
+    const d=dark; document.documentElement.dataset.theme=d?'dark':'light';
+  });
+  $effect(()=>{
+    const entered=search;
+    const t=setTimeout(()=>{q=entered.trim();offset=0;},240);
+    return ()=>clearTimeout(t);
+  });
+  $effect(()=>{
+    const id=profileId,v=view,version=refreshId;
+    if(!id){requestSeq++;result=null;loading=false;queryError='';return;}
+    const opts:Record<string,unknown>={offset,limit:pageSize};
+    if(temporal){
+      if(dateError){requestSeq++;result=null;loading=false;queryError='';return;}
+      if(from)opts.from=from;if(to)opts.to=to;if(media&&v!=='technical')opts.media=media;
+    }
+    if(searchable&&q)opts.q=q;
+    if(v==='rankings'){opts.group=group;opts.metric=metric;}
+    if(v==='history')opts.sort=sort;
+    if(v==='wrapped'&&year)opts.year=Number(year);
+    if(v==='playlists'&&listId!==undefined)opts.listId=listId;
+    if(v==='technical'){opts.section=techSection;if(techSection==='series')opts.metric=techMetric;}
+    if(v==='discovery')opts.section=discoverySection;
+    void refresh(id,v,opts,version);
+  });
+  async function refresh(id:string,v:View,opts:Record<string,unknown>,_version:number) {
+    const seq=++requestSeq;
+    loading=true;queryError='';result=null;
+    try{
+      const response=await query(id,v,opts);
+      if(seq!==requestSeq||disposed)return;
+      if(!response||!Array.isArray(response.rows)||!Array.isArray(response.columns))throw new Error('Invalid response');
+      result=response as Result;
+      if(v==='wrapped' && Array.isArray(response.years))wrappedYears=response.years;
+      if(response.total>0 && opts.offset && response.rows.length===0){offset=0;}
+    }catch{if(seq===requestSeq&&!disposed)queryError='集計できませんでした。データまたは条件を確認して再試行してください。';}
+    finally{if(seq===requestSeq&&!disposed)loading=false;}
+  }
+  function navigate(next:View){
+    if(next===view)return;
+    view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
+  }
+  function changeProfile(id:string){
+    if(busyImport)return;
+    profileId=id;offset=0;search='';q='';listId=undefined;year='';wrappedYears=[];statusMessage='';
+  }
+  async function showCreate(){
+    creating=!creating;newName='';statusMessage='';
+    await tick();if(creating)createInput?.focus();
+  }
+  async function dismissCreate(){
+    creating=false;newName='';await tick();createTrigger?.focus();
+  }
+  async function create(event:SubmitEvent){
+    event.preventDefault();
+    if(!newName.trim()||busyImport||createBusy)return;
+    createBusy=true;statusMessage='';
+    try{
+      const p=await createProfile(newName.trim());profileList=[...profileList,p];changeProfile(p.id);creating=false;
+      statusMessage='プロファイルを作成しました。ZIPを取り込んでください。';
+    }catch{statusMessage='プロファイルを作成できませんでした。別の名前を試してください。';}
+    finally{createBusy=false;}
+  }
+  function changePeriod(p:string) {
+    preset=p;offset=0;
+    if(p==='all'){from='';to='';}
+    if(p==='30'){from=daysBefore(29);to=jstDate();}
+    if(p==='90'){from=daysBefore(89);to=jstDate();}
+    if(p==='year'){from=jstDate().slice(0,4)+'-01-01';to=jstDate();}
+  }
+  function dateChange(){preset='custom';offset=0;}
+  function selectList(id:number){listId=id;offset=0;search='';q='';}
+  async function startImport(){
+    if(!profileId||busyImport)return;
+    picking=true;statusMessage='';job=null;jobId='';
+    try {
+      const id=await pickAndImport(profileId);
+      if(id){jobId=id;await poll(id);}
+    }catch{statusMessage='ZIPの選択または取り込みを開始できませんでした。';}
+    finally{picking=false;}
+  }
+  async function poll(id:string){
+    if(disposed||id!==jobId)return;
+    try{
+      const next=await status(id);if(disposed||id!==jobId)return;
+      job=next;
+      if(next.phase==='running'){pollTimer=setTimeout(()=>void poll(id),350);return;}
+      jobId='';cancelling=false;
+      if(next.phase==='done'){statusMessage='取り込みが完了しました。集計を更新しました。';offset=0;refreshId++;}
+      else if(next.phase==='cancelled'){statusMessage='取り込みを取り消しました。既存データは変更されていません。';refreshId++;}
+      else statusMessage='取り込みに失敗しました。詳細を確認してから再試行してください。';
+    }catch{
+      if(disposed||id!==jobId)return;
+      statusMessage='進捗を確認できません。取り込み状況を再確認しています。';
+      pollTimer=setTimeout(()=>void poll(id),1500);
+    }
+  }
+  async function stopImport(){
+    if(!jobId||cancelling)return;
+    cancelling=true;
+    try{await cancel(jobId);}
+    catch{cancelling=false;statusMessage='取り消しを要求できませんでした。再試行してください。';}
+  }
+  async function markRow(key:string,value:boolean){
+    if(!profileId||pendingMarks.includes(key))return;
+    const id=profileId;pendingMarks=[...pendingMarks,key];
+    try{
+      await mark(id,key,value);
+      if(id===profileId&&result)result={...result,rows:result.rows.map(r=>r.uri===key?{...r,marked:value}:r)};
+    }catch{statusMessage='印を保存できませんでした。';}
+    finally{pendingMarks=pendingMarks.filter(k=>k!==key);}
+  }
+  const onError=(message:string)=>{statusMessage=message;};
+  function findLocal(title:string){navigate('history');search=title;q=title;offset=0;}
+</script>
+
+<svelte:head><title>Listening Atlas Next</title><meta name="description" content="ローカルの聴取記録を見渡す音楽分析アプリ"/></svelte:head>
+<a href="#main" class="skip-link">メインへ移動</a>
+<div class="app-shell">
+  <Sidebar current={view} onNavigate={navigate}/>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><span>MY ATLAS</span><Icon name="chevron" size={14}/><strong>{meta.label}</strong></div>
+      <div class="top-controls">
+        <div class="theme-control" role="group" aria-label="外観">
+          {#each themeChoices as choice}
+            <button title={choice.label} aria-label={choice.label} aria-pressed={theme===choice.value} class:selected={theme===choice.value} onclick={()=>setTheme(choice.value)}><Icon name={choice.icon} size={17}/></button>
+          {/each}
+        </div>
+        <div class="profile-control">
+          <label class="sr-only" for="profile-select">プロファイル</label>
+          <select id="profile-select" aria-label="プロファイル" value={profileId} onchange={e=>changeProfile(e.currentTarget.value)} disabled={profilesLoading||busyImport||!profileList.length}>
+            {#if !profileList.length}<option value="">プロファイルなし</option>{/if}
+            {#each profileList as p}<option value={p.id}>{p.name}</option>{/each}
+          </select>
+          <button bind:this={createTrigger} aria-label="新しいプロファイル" title="新しいプロファイル" class="icon-button" aria-expanded={creating} disabled={busyImport||profilesLoading} onclick={showCreate}><Icon name="plus" size={19}/></button>
+        </div>
+        <button class="primary-button" disabled={!profileId||busyImport} onclick={startImport}><Icon name="import" size={18}/><span>{picking?'選択中…':'ZIPを取り込む'}</span></button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      {#if creating}
+        <section class="panel create-panel" aria-label="プロファイルの作成">
+          <div><h2>新しいプロファイル</h2><p class="subtle">履歴と分析データを分けて管理できます。</p></div>
+          <form onsubmit={create}>
+            <label for="profile-name" class="sr-only">プロファイル名</label>
+            <input id="profile-name" placeholder="例：マイアーカイブ" bind:this={createInput} bind:value={newName} maxlength={64} required onkeydown={e=>{if(e.key==='Escape')void dismissCreate();}}/>
+            <button class="primary-button" type="submit" disabled={createBusy||!newName.trim()}>{createBusy?'作成中…':'作成'}</button>
+            <button type="button" class="outline-button" onclick={dismissCreate}>閉じる</button>
+          </form>
+        </section>
+      {/if}
+      {#if job || jobRunning}
+        <section class="panel job-panel" aria-label="取り込み状況" aria-live="polite">
+          <div class="job-top"><div><span class="eyebrow">IMPORT / 取り込み</span><h2>{job?.label || '準備中…'}</h2></div>
+            {#if jobRunning}<button class="outline-button" disabled={cancelling} onclick={stopImport}>{cancelling?'取り消し中…':'取り消す'}</button>
+            {:else}<button class="icon-button" aria-label="取り込み通知を閉じる" onclick={()=>job=null}><Icon name="close"/></button>{/if}
+          </div>
+          {#if jobRunning}
+            {#if job && job.total>0}<progress max={job.total} value={Math.min(job.done,job.total)} aria-label="取り込み進捗"></progress><p class="subtle">{number(job.done)} / {number(job.total)}</p>
+            {:else}<progress aria-label="取り込み進捗"></progress>{/if}
+          {/if}
+          {#if job?.phase==='error'}<p class="error-text">{job.error||'取り込みに失敗しました。'}</p>{/if}
+        </section>
+      {/if}
+      {#if statusMessage}<div class="notice" role="status"><Icon name="info" size={19}/><span>{statusMessage}</span><button class="icon-button" aria-label="通知を閉じる" onclick={()=>statusMessage=''}><Icon name="close" size={16}/></button></div>{/if}
+      <section class="page-intro">
+        <div class="intro-text"><div class="eyebrow page-index"><span class="tiny-diamond"></span> {meta.group.toUpperCase()} / 0{views.findIndex(v=>v.id===view)+1}</div><h1>{meta.label}</h1><p>{meta.desc}</p></div>
+        {#if currentProfile}<span class="profile-badge"><Icon name="shield" size={16}/>{currentProfile.name} · ローカル</span>{/if}
+      </section>
+      {#if profilesLoading}
+        <div class="panel loading-panel" role="status"><span class="spinner"></span>プロファイルを読み込んでいます…</div>
+      {:else if profileError}
+        <div class="panel"><Empty icon="info" title="読み込めませんでした" text={profileError}><button class="outline-button" onclick={loadProfiles}>再試行</button></Empty></div>
+      {:else if !profileId}
+        <section class="welcome">
+          <div class="welcome-copy"><span class="eyebrow">START YOUR ATLAS</span><h2>聴いた音楽を、<br/>自分の地図に。</h2><p>Spotify のエクスポート ZIP を取り込むだけ。集計・履歴・振り返りを、あなたのコンピューターの中で確認できます。</p><button class="primary-button" onclick={showCreate}><Icon name="plus" size={18}/>プロファイルを作成</button></div>
+          <div class="welcome-graphic" aria-hidden="true"><div class="atlas-orbit orbit-a"></div><div class="atlas-orbit orbit-b"></div><div class="atlas-orbit orbit-c"></div><div class="atlas-cross axis-a"></div><div class="atlas-cross axis-b"></div><div class="atlas-center"><Icon name="logo" size={76}/></div><span class="atlas-coordinate c1">01 / LISTEN</span><span class="atlas-coordinate c2">02 / EXPLORE</span><span class="atlas-coordinate c3">03 / RETURN</span></div>
+        </section>
+        <div class="getting-started-grid">
+          {#each [['folder','01','データを取り込む','SpotifyからダウンロードしたZIPを選択'],['rank','02','傾向を知る','月別時間・順位・技術データを確認'],['discover','03','音楽を発掘','候補に印を付け、公式Webページへ']] as step}
+            <article class="panel step"><span><Icon name={step[0]} size={23}/><span class="eyebrow">{step[1]}</span></span><h3>{step[2]}</h3><p>{step[3]}</p></article>
+          {/each}
+        </div>
+      {:else}
+        <section class="filter-panel" aria-label="表示条件">
+          {#if temporal}
+            <div class="filter-line">
+              <div class="filter-group"><span class="filter-label">期間（JST）</span><div class="segmented" role="group" aria-label="期間">
+                {#each [['all','全期間'],['30','30日'],['90','90日'],['year','今年']] as p}<button class:chosen={preset===p[0]} aria-pressed={preset===p[0]} onclick={()=>changePeriod(p[0])}>{p[1]}</button>{/each}
+              </div></div>
+              <div class="filter-group date-group"><label for="date-from">開始日</label><input id="date-from" type="date" bind:value={from} onchange={dateChange}/><span class="date-tilde">〜</span><label for="date-to" class="sr-only">終了日</label><input id="date-to" type="date" bind:value={to} onchange={dateChange}/></div>
+              {#if view!=='technical'}<div class="filter-group"><label for="media">種別</label><select id="media" bind:value={media} onchange={()=>offset=0}><option value="">すべて</option><option value="music">音楽</option><option value="podcast">ポッドキャスト</option><option value="audiobook">オーディオブック</option><option value="video">動画</option><option value="unknown">不明</option></select></div>{/if}
+            </div>
+            {#if dateError}<p class="error-text" role="alert">{dateError}</p>{/if}
+          {/if}
+          {#if view==='rankings'||view==='history'||view==='wrapped'||view==='playlists'||view==='technical'||view==='discovery'||searchable}
+            <div class="filter-line">
+              {#if view==='rankings'}
+                <div class="filter-group"><span class="filter-label">集計単位</span><div class="segmented" role="group" aria-label="集計単位">{#each [['track','曲'],['artist','アーティスト'],['album','アルバム']] as p}<button class:chosen={group===p[0]} aria-pressed={group===p[0]} onclick={()=>{group=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
+                <div class="filter-group"><label for="metric">順位の基準</label><select id="metric" bind:value={metric} onchange={()=>offset=0}><option value="plays">再生回数</option><option value="time">再生時間</option><option value="revisits">再訪日数</option></select></div>
+              {:else if view==='history'}
+                <div class="filter-group"><label for="sort">並び順</label><select id="sort" bind:value={sort} onchange={()=>offset=0}><option value="newest">新しい順</option><option value="oldest">古い順</option><option value="longest">再生時間順</option></select></div>
+              {:else if view==='wrapped'}
+                <div class="filter-group"><label for="year">年（JST）</label><select id="year" bind:value={year} onchange={()=>offset=0}><option value="">全年度</option>{#each wrappedYears as y}<option value={String(y)}>{y}年</option>{/each}</select></div>
+              {:else if view==='playlists' && listId!==undefined}
+                <button class="outline-button" onclick={()=>{listId=undefined;offset=0;search='';q='';}}><Icon name="left" size={16}/>一覧に戻る</button><span class="chip">プレイリスト {listId}</span>
+              {:else if view==='technical'}
+                <div class="filter-group"><span class="filter-label">表示内容</span><div class="segmented wrap" role="group" aria-label="技術データの分類">{#each techSections as p}<button class:chosen={techSection===p[0]} aria-pressed={techSection===p[0]} onclick={()=>{techSection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
+                {#if techSection==='series'}<div class="filter-group"><label for="tech-metric">指標</label><select id="tech-metric" bind:value={techMetric} onchange={()=>offset=0}>{#each techMetrics as p}<option value={p[0]}>{p[1]}</option>{/each}</select></div>{/if}
+              {:else if view==='discovery'}
+                <div class="filter-group"><span class="filter-label">候補の分類</span><div class="segmented wrap" role="group" aria-label="発掘の分類">{#each discoverySections as p}<button class:chosen={discoverySection===p[0]} aria-pressed={discoverySection===p[0]} onclick={()=>{discoverySection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
+              {/if}
+              {#if searchable}
+                <div class="search-box"><Icon name="search" size={18}/><label class="sr-only" for="search">このデータを検索</label><input id="search" type="search" bind:value={search} placeholder="このデータを検索" autocomplete="off"/>{#if search}<button class="icon-button" title="検索をクリア" aria-label="検索をクリア" onclick={()=>{search='';q='';offset=0;}}><Icon name="close" size={15}/></button>{/if}</div>
+              {/if}
+            </div>
+          {/if}
+        </section>
+        {#if dateError && temporal}
+          <div class="panel"><Empty icon="info" title="期間を確認してください" text={dateError}/></div>
+        {:else if loading}
+          <div class="panel loading-panel" role="status"><span class="spinner"></span>ローカルデータを集計しています…</div>
+        {:else if queryError}
+          <div class="panel"><Empty icon="info" title="集計できませんでした" text={queryError}><button class="outline-button" onclick={()=>refreshId++}><Icon name="refresh" size={17}/>再試行</button></Empty></div>
+        {:else if result}
+          <Stats items={result.summary || []}/>
+          {#if result.note}<div class="data-note"><Icon name="info" size={17}/><p>{result.note}</p></div>{/if}
+          {#if result.rows.length===0}
+            <section class="panel"><Empty icon="folder" title="該当する記録はありません" text="まだ取り込まれていないか、選択した条件に該当する記録がありません。未計測・欠測はゼロとは区別しています。"><button class="outline-button" disabled={busyImport} onclick={startImport}><Icon name="import" size={17}/>ZIPを取り込む</button></Empty></section>
+          {:else}
+            {#if hasChart}<section class="panel chart-panel"><TrendChart rows={result.rows} columns={result.columns} {dark} title={view==='overview'?'月別の再生時間':'月別の観測値'} technical={view==='technical'}/></section>{/if}
+            <section class:panel={!isCards} class="results-section" aria-label="集計結果">
+              <div class="results-head"><div><span class="eyebrow">{isCards?'CANDIDATES / 候補':'DETAILS / 明細'}</span><h2>{isCards?'候補一覧':hasChart?'数値の詳細':view==='playlists'&&listId!==undefined?'収録曲':meta.label+' 一覧'}</h2></div><span class="count-pill">{number(result.total)} 件</span></div>
+              {#if isCards}<DiscoveryCards rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal}/>
+              {:else}<DataTable rows={result.rows} columns={result.columns} tracks={canTrack} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
+              {#if result.total>0}
+                <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={offset===0} onclick={()=>offset=Math.max(0,offset-pageSize)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={result.offset+result.rows.length>=result.total} onclick={()=>offset+=pageSize}>次へ<Icon name="chevron" size={16}/></button></div></div>
+              {/if}
+            </section>
+          {/if}
+        {/if}
+      {/if}
+      <footer class="workspace-footer"><span>LISTENING ATLAS NEXT</span><span>端末内で分析 · 数値は取り込んだ記録に基づきます</span></footer>
+    </main>
+  </div>
+</div>
+

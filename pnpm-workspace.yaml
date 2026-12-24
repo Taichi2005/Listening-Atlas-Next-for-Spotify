@@ -1,0 +1,4 @@
+allowBuilds:
+  esbuild: true
+  svelte: true
+minimumReleaseAge: 10080
