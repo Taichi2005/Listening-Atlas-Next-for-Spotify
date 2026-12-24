@@ -2,13 +2,13 @@
 
 # Listening Atlas Next
 
-[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
+[English](README.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh-CN.md) · [繁體中文](docs/readme/README.zh-TW.md) · [한국어](docs/readme/README.ko.md)
 
 **Rediscover the music you have listened to.** Turn your Spotify data export into an interactive, private listening archive on your computer. Explore the rhythm of your days, the tracks you return to and the details behind every recorded play. No Spotify account connection or API key is required.
 
 `v0.5.0 · Preview 7` · `5 UI languages` · `Windows / macOS / Linux`
 
-**[Download Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
+**[Download Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
 
 ![Overview in English, using a synthetic five-language test profile](docs/demo-language-en.png)
 
@@ -20,11 +20,11 @@ Choose the ZIP for your operating system. The **Source code** archives on GitHub
 
 | Platform | Preview 7 assets | Open after extracting |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
 
-See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) for the exact verification scope and OS requirements.
+See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) for the exact verification scope and OS requirements.
 
 > [!IMPORTANT]
 > This is a preview. The Windows executable and Linux package are unsigned. The macOS app has an ad-hoc signature only, without Developer ID signing or notarization. Windows desktop GUI operation has been tested. GUI launch on physical macOS and Linux desktops remains unverified. Preview 7's Linux CI verified a 25-second synthetic launch on a virtual display (Xvfb) and SQLite `quick_check` for an empty profile, which is not a physical desktop test. **Do not disable your operating system's security protections.**
@@ -266,7 +266,7 @@ Run an executable in a writable location with `--portable` to store profile data
 
 The UI uses **Svelte 5, TypeScript and Vite**; charts use **Apache ECharts**; the desktop runtime uses **Tauri 2 and Rust**, backed by **SQLite**. Rust handles file selection and aggregation.
 
-Install the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/), the [pinned Rust toolchain](rust-toolchain.toml), Node.js 24 and pnpm 11.25.0. Run from the repository root:
+Install the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/), the [pinned Rust toolchain](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml), Node.js 24 and pnpm 11.25.0. Run from the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -282,7 +282,7 @@ To build release candidates on the corresponding OS:
 - macOS: `node scripts/native-build.mjs app`
 - Linux: `node scripts/native-build.mjs deb`
 
-See the [CI workflow](.github/workflows/native-preview.yml) and [verification runs](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml) for the three-platform builds and anonymous synthetic tests. [Preview 7's CI run](https://github.com/Taichi2005/Listening-Atlas-Next/actions/runs/51683511862) passed on all three platforms. Verification recorded 133 passing Rust tests (2 ignored), 700 UI conditions and 400 independently checked conditions, and a comparison of 70,508 previous values across 26 native IPC responses. Tests used synthetic records, not personal listening histories. Passing CI does not guarantee physical GUI operation, developer signatures or notarization.
+See the [CI workflow](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) and [verification runs](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) for the three-platform builds and anonymous synthetic tests. [Preview 7's CI run](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862) passed on all three platforms. Verification recorded 133 passing Rust tests (2 ignored), 700 UI conditions and 400 independently checked conditions, and a comparison of 70,508 previous values across 26 native IPC responses. Tests used synthetic records, not personal listening histories. Passing CI does not guarantee physical GUI operation, developer signatures or notarization.
 
 </details>
 
@@ -292,8 +292,8 @@ See the [CI workflow](.github/workflows/native-preview.yml) and [verification ru
 - Next is a separate project from the original Listening Atlas. Its code and assets were developed independently, informed by lessons about the original interface and usability. You do not need to overwrite or migrate the original app. Next is not an official Spotify app.
 - Each distribution includes `THIRD_PARTY_NOTICES.txt` for the libraries used. These notices do not establish reuse terms for Next itself.
 - Yearly review, Discover and Technical data can only display what the export provides. Missing data is distinct from zero and a negative evaluation.
-- To [report an issue](https://github.com/Taichi2005/Listening-Atlas-Next/issues), include your OS, Next version and reproduction steps. **Do not attach personal ZIPs, databases, raw logs or screenshots showing your history or names.**
+- To [report an issue](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/issues), include your OS, Next version and reproduction steps. **Do not attach personal ZIPs, databases, raw logs or screenshots showing your history or names.**
 
 </details>
 
-[Release notes and downloads](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [Read this guide with images on GitHub](https://github.com/Taichi2005/Listening-Atlas-Next#readme)
+[Release notes and downloads](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Read this guide with images on GitHub](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify#readme)

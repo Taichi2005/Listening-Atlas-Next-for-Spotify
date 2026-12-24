@@ -1,30 +1,30 @@
-![Listening Atlas Next，薄荷色等高线封面](docs/atlas-cover.svg)
+![Listening Atlas Next，薄荷色等高线封面](../atlas-cover.svg)
 
 # Listening Atlas Next
 
-[English](README.md) · [日本語](README.ja.md) · **[简体中文](README.zh-CN.md)** · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
+[English](../../README.md) · [日本語](README.ja.md) · **[简体中文](README.zh-CN.md)** · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
 **那段日子，你最常听什么？** 导入 Spotify 提供的数据，就能在自己的电脑上沿着时间线回顾每月收听时长、当时的排行榜，甚至逐条查看播放记录。不需要关联 Spotify 账户，也不需要设置 API 密钥。
 
 `v0.5.0 · Preview 7` · `5 种界面语言` · `Windows / macOS / Linux`
 
-**[下载桌面版 Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)**　·　[全部版本](https://github.com/Taichi2005/Listening-Atlas-Next/releases)　·　[语言指南](docs/languages.md)　·　[首次导入](#首次导入)　·　[界面指南](#界面指南)　·　[隐私与存储](#隐私与存储)
+**[下载桌面版 Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)**　·　[全部版本](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases)　·　[语言指南](../languages.md)　·　[首次导入](#首次导入)　·　[界面指南](#界面指南)　·　[隐私与存储](#隐私与存储)
 
-![简体中文概览；使用匿名合成数据的实机界面](docs/demo-language-zh-cn.png)
+![简体中文概览；使用匿名合成数据的实机界面](../demo-language-zh-cn.png)
 
 *所有截图均使用虚构数据和自制测试图片，不包含真实用户的 Spotify 历史，也不包含从外部服务获取的封面。*
 
 ## 下载
 
-下表链接指向 [0.5.0 Preview 7](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) 的安装文件。在其他版本的 [Releases](https://github.com/Taichi2005/Listening-Atlas-Next/releases) 页面，展开 **Assets**，选择与操作系统和处理器架构匹配的 ZIP。**Source code** 是开发用源代码，不包含可运行的应用程序。
+下表链接指向 [0.5.0 Preview 7](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) 的安装文件。在其他版本的 [Releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) 页面，展开 **Assets**，选择与操作系统和处理器架构匹配的 ZIP。**Source code** 是开发用源代码，不包含可运行的应用程序。
 
 | 系统 | 下载 ZIP | SHA-256 | 解压 ZIP 后 |
 | --- | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) | [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | 解压整个文件夹，运行 `Listening Atlas Next.exe`。需要 WebView2 Runtime。 |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) | [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | 将解压的 `.app` 放入“应用程序”文件夹。本版目标为 macOS 11.0 及以上的 Apple Silicon，不适用于 Intel Mac。其他版本请查阅各自系统要求。 |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) | [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | 使用软件包安装器打开解压出的 `.deb`。需要 GTK 3、WebKitGTK 4.1；本版构建目标为 Ubuntu 24.04 / glibc 2.39。 |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) | [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | 解压整个文件夹，运行 `Listening Atlas Next.exe`。需要 WebView2 Runtime。 |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) | [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | 将解压的 `.app` 放入“应用程序”文件夹。本版目标为 macOS 11.0 及以上的 Apple Silicon，不适用于 Intel Mac。其他版本请查阅各自系统要求。 |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) | [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | 使用软件包安装器打开解压出的 `.deb`。需要 GTK 3、WebKitGTK 4.1；本版构建目标为 Ubuntu 24.04 / glibc 2.39。 |
 
-请参阅 [发行说明](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) 了解准确的验证范围及系统要求。
+请参阅 [发行说明](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) 了解准确的验证范围及系统要求。
 
 > [!IMPORTANT]
 > 这是预览版本。Windows 可执行文件和 Linux 软件包未签名；macOS 只有 ad-hoc 签名，没有 Developer ID 签名或公证。已验证 Windows 实体桌面的 GUI 操作；macOS 和 Linux 实体桌面的 GUI 启动尚未确认。Preview 7 的 Linux CI 验证了使用匿名合成资料在 Xvfb 虚拟显示环境启动 25 秒，以及空个人档案的 SQLite `quick_check`，这并非实体桌面测试。**请勿关闭操作系统的安全保护。**
@@ -65,7 +65,7 @@
 
 **日本語、English、简体中文、繁體中文和 한국어** 均受支持。
 
-在页面上方的“显示语言”中切换即可，无需重新导入数据；选择会在重启后保留。默认语言为日语，“跟随系统（自动）”会根据环境语言选择，若不支持则使用日语。切换语言不改变歌曲名、艺人名、专辑名、播放列表名、本人补充记录或 Spotify 提供的原始内容，也不改变日本时间（JST）的统计边界、时长、次数、排名、URI、图片获取同意和暂停状态，以及已保存的个人档案和标记。WebView 尚未读取设置时出现的重复启动或存储位置警告会同时显示五种语言；系统原生的文件选择按钮、日期控件等可能遵循操作系统语言。[五语言使用指南](docs/languages.md)
+在页面上方的“显示语言”中切换即可，无需重新导入数据；选择会在重启后保留。默认语言为日语，“跟随系统（自动）”会根据环境语言选择，若不支持则使用日语。切换语言不改变歌曲名、艺人名、专辑名、播放列表名、本人补充记录或 Spotify 提供的原始内容，也不改变日本时间（JST）的统计边界、时长、次数、排名、URI、图片获取同意和暂停状态，以及已保存的个人档案和标记。WebView 尚未读取设置时出现的重复启动或存储位置警告会同时显示五种语言；系统原生的文件选择按钮、日期控件等可能遵循操作系统语言。[五语言使用指南](../languages.md)
 
 <details>
 <summary>比较五种界面语言</summary>
@@ -74,11 +74,11 @@
 
 | 日本語 | English |
 | --- | --- |
-| ![日语概览](docs/demo-language-ja.png) | ![英语概览](docs/demo-language-en.png) |
+| ![日语概览](../demo-language-ja.png) | ![英语概览](../demo-language-en.png) |
 | **简体中文** | **繁體中文** |
-| ![简体中文概览](docs/demo-language-zh-cn.png) | ![繁體中文概览](docs/demo-language-zh-tw.png) |
+| ![简体中文概览](../demo-language-zh-cn.png) | ![繁體中文概览](../demo-language-zh-tw.png) |
 | **한국어** | |
-| ![韩语概览](docs/demo-language-ko.png) | |
+| ![韩语概览](../demo-language-ko.png) | |
 
 </details>
 
@@ -102,13 +102,13 @@
 <details>
 <summary>新版概览示例</summary>
 
-![匿名 0.4 概览：统计、播放时长排名首位、资料覆盖范围和全范围时间轴](docs/demo-dashboard.png)
+![匿名 0.4 概览：统计、播放时长排名首位、资料覆盖范围和全范围时间轴](../demo-dashboard.png)
 
 </details>
 
 ### 从月度图表深入到某一天
 
-![概览中的月度全范围和日度缩放，底部时间轴仍保留整体数据](docs/demo-overview.png)
+![概览中的月度全范围和日度缩放，底部时间轴仍保留整体数据](../demo-overview.png)
 
 *上方为月度全范围，下方选中某月后展开到每日；底部仍保留整体月度时间轴，用于定位当前缩放位置。图为 0.3 的示例，后续版本仍保留全范围时间轴。*
 
@@ -130,7 +130,7 @@
 <details>
 <summary>作品及播放记录详情示例</summary>
 
-![匿名歌曲详情：记录范围、播放记录、30 秒以上、依据、保存及播放列表、作品 URI](docs/demo-detail.png)
+![匿名歌曲详情：记录范围、播放记录、30 秒以上、依据、保存及播放列表、作品 URI](../demo-detail.png)
 
 </details>
 
@@ -148,7 +148,7 @@
 <details>
 <summary>年度独立统计、官方 Wrapped 和本人补充示例</summary>
 
-![匿名 2025 年示例：独立年度统计、官方摘要及测试用的本人补充曲风名称明确区分](docs/demo-year.png)
+![匿名 2025 年示例：独立年度统计、官方摘要及测试用的本人补充曲风名称明确区分](../demo-year.png)
 
 同一 URI 若对应多个记录名称，则保留排名、ID 及收听详情，不猜测其名称。测试用的本人补充中附有官方标识符的依据。
 
@@ -159,7 +159,7 @@
 <details>
 <summary>了解候选作品的理由</summary>
 
-![深色主题发掘页面，匿名模拟 HTTP 429 后仍显示手动及已获取图片、来源、规则评分及依据](docs/demo-discovery.png)
+![深色主题发掘页面，匿名模拟 HTTP 429 后仍显示手动及已获取图片、来源、规则评分及依据](../demo-discovery.png)
 
 此图为 0.2.1 新增的暂停行为示例。停止联网后仍可显示手动保存及已获取的图片。测试时缩短了等待时间；实际等待至少 60 秒，并取决于外部服务的要求或错误原因。
 
@@ -172,7 +172,7 @@
 <details>
 <summary>查看观测数与统计总数</summary>
 
-![匿名按周的所选文件比特率 100% 构成图，选中点的依据、观测数、目标数、未记录及数值表](docs/demo-technical.png)
+![匿名按周的所选文件比特率 100% 构成图，选中点的依据、观测数、目标数、未记录及数值表](../demo-technical.png)
 
 | 指标示例 | 单位和解读 |
 | --- | --- |
@@ -191,7 +191,7 @@
 
 **无需逐张准备封面图片。** 在线图片默认关闭。仅在希望使用的个人档案中启用“显示在线封面图片”，应用才会自动核对当前页面中的专辑，手动图片始终优先。
 
-![图片详情及代表性封面来源；几何图形是测试用图片，不是外部获取的封面](docs/demo-artwork.png)
+![图片详情及代表性封面来源；几何图形是测试用图片，不是外部获取的封面](../demo-artwork.png)
 
 *图中的几何图形为测试绘制，并非外部服务提供的真实专辑封面。*
 
@@ -249,7 +249,7 @@
 
 界面：**Svelte 5 / TypeScript / Vite**；图表：**Apache ECharts**；桌面应用：**Tauri 2 / Rust**；数据存储：**SQLite**。文件选择与统计由 Rust 负责。
 
-准备 [Tauri 在各系统的先决条件](https://v2.tauri.app/start/prerequisites/)、[固定的 Rust 工具链](rust-toolchain.toml)、Node.js 24、pnpm 11.25.0，在代码库根目录执行：
+准备 [Tauri 在各系统的先决条件](https://v2.tauri.app/start/prerequisites/)、[固定的 Rust 工具链](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml)、Node.js 24、pnpm 11.25.0，在代码库根目录执行：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -259,14 +259,14 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 pnpm exec tauri dev
 ```
 
-发布构建分别执行 `node scripts/native-build.mjs portable`（Windows）、`node scripts/native-build.mjs app`（macOS）、`node scripts/native-build.mjs deb`（Linux）。可通过 [CI 配置](.github/workflows/native-preview.yml) 和 [运行记录](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml) 查看三平台构建及匿名合成数据的验证范围。CI 通过不保证实体设备 GUI 运行、签名或公证。
+发布构建分别执行 `node scripts/native-build.mjs portable`（Windows）、`node scripts/native-build.mjs app`（macOS）、`node scripts/native-build.mjs deb`（Linux）。可通过 [CI 配置](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) 和 [运行记录](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) 查看三平台构建及匿名合成数据的验证范围。CI 通过不保证实体设备 GUI 运行、签名或公证。
 
 </details>
 
 <details>
 <summary>Preview 7 的验证范围</summary>
 
-[发行说明](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) 记录了本版的测试范围：Windows 原生匿名档案的 26 项主要 IPC 响应中 70,508 个已有值的对比、五语言切换及重启保留；Rust 单元测试 133 项通过、2 项本地限定测试默认跳过；匿名界面共 700 项条件的测试（新增 400 项、既有 300 项），另有独立正式 dist 的 400 项条件检查；同一提交的[三平台 CI 构建](https://github.com/Taichi2005/Listening-Atlas-Next/actions/runs/51683511862)全部通过。Linux 还在匿名 Xvfb 虚拟显示环境中启动 25 秒，并验证空档案的 SQLite `quick_check`。macOS/Linux 实体 GUI、签名和公证的限制如上所述；在线服务真实封面获取仍未确认。
+[发行说明](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) 记录了本版的测试范围：Windows 原生匿名档案的 26 项主要 IPC 响应中 70,508 个已有值的对比、五语言切换及重启保留；Rust 单元测试 133 项通过、2 项本地限定测试默认跳过；匿名界面共 700 项条件的测试（新增 400 项、既有 300 项），另有独立正式 dist 的 400 项条件检查；同一提交的[三平台 CI 构建](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862)全部通过。Linux 还在匿名 Xvfb 虚拟显示环境中启动 25 秒，并验证空档案的 SQLite `quick_check`。macOS/Linux 实体 GUI、签名和公证的限制如上所述；在线服务真实封面获取仍未确认。
 
 </details>
 
@@ -276,8 +276,8 @@ pnpm exec tauri dev
 - Next 是独立于原 Listening Atlas 的新项目。参考了旧版的显示与使用体验，代码及资源均独立实现，无需覆盖旧版或迁移其数据。它不是 Spotify 官方应用。
 - 每个发布 ZIP 包含依赖库的许可证通知 `THIRD_PARTY_NOTICES.txt`。该通知不规定 Next 本体的再利用许可条件。
 - 如导出数据不含相关项目，年度回顾、发掘和技术数据就无法展示对应内容。缺失值不等于零或低评价。
-- [反馈问题](https://github.com/Taichi2005/Listening-Atlas-Next/issues) 时请提供操作系统、应用版本和复现步骤。**请勿附上私人 ZIP、数据库、原始日志、历史记录或含有私人名称的截图。**
+- [反馈问题](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/issues) 时请提供操作系统、应用版本和复现步骤。**请勿附上私人 ZIP、数据库、原始日志、历史记录或含有私人名称的截图。**
 
 </details>
 
-[发行版本及更新历史](https://github.com/Taichi2005/Listening-Atlas-Next/releases)　·　[在 GitHub 阅读完整 README](https://github.com/Taichi2005/Listening-Atlas-Next/blob/main/README.zh-CN.md)
+[发行版本及更新历史](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases)　·　[在 GitHub 阅读完整 README](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/docs/readme/README.zh-CN.md)

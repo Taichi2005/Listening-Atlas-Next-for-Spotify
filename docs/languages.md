@@ -2,7 +2,7 @@
 
 [日本語](#日本語) · [English](#english) · [简体中文](#简体中文) · [繁體中文](#繁體中文) · [한국어](#한국어)
 
-[Download / 下载 / 下載 / 다운로드](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [README](../README.md)
+[Download / 下载 / 下載 / 다운로드](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [English README](../README.md) · [日本語](readme/README.ja.md) · [简体中文](readme/README.zh-CN.md) · [繁體中文](readme/README.zh-TW.md) · [한국어](readme/README.ko.md)
 
 ## 日本語
 

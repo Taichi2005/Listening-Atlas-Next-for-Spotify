@@ -1,16 +1,16 @@
-![Listening Atlas Next — 민트색 등고선으로 그린 나만의 음악 지도](docs/atlas-cover.svg)
+![Listening Atlas Next — 민트색 등고선으로 그린 나만의 음악 지도](../atlas-cover.svg)
 
 # Listening Atlas Next
 
-[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
+[English](../../README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
 **그때 나는 어떤 음악을 자주 들었을까?** Spotify에서 받은 데이터를 내 컴퓨터에서만 관리하는 청취 아카이브로 만들어 보세요. 하루하루의 청취 시간, 반복해서 들은 곡, 개별 재생의 기록까지 살펴볼 수 있습니다. 앱에 Spotify 계정을 연결하거나 API 키를 설정할 필요가 없습니다.
 
 `v0.5.0 · Preview 7` · `5개 언어 지원` · `Windows / macOS / Linux`
 
-**[Preview 7 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
+**[Preview 7 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
 
-![가상의 5개 언어 테스트 프로필을 사용한 한국어 개요 화면](docs/demo-language-ko.png)
+![가상의 5개 언어 테스트 프로필을 사용한 한국어 개요 화면](../demo-language-ko.png)
 
 *모든 화면 예시는 가상의 데이터와 직접 제작한 테스트 이미지로 구성했습니다. 실제 이용자의 Spotify 청취 기록이나 외부 서비스에서 가져온 실제 앨범 커버는 포함하지 않습니다.*
 
@@ -20,11 +20,11 @@
 
 | 운영체제 | Preview 7 파일 | 압축 해제 후 |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
 
-자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)를 확인하세요.
+자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)를 확인하세요.
 
 > [!IMPORTANT]
 > 아직 프리뷰 버전입니다. Windows 실행 파일과 Linux 패키지는 서명되지 않았습니다. macOS 앱은 ad-hoc 서명만 적용되었으며 Developer ID 서명과 공증은 없습니다. Windows 실제 데스크톱의 GUI 작동은 확인했지만, macOS 및 Linux 물리 데스크톱의 GUI 실행은 아직 확인하지 못했습니다. Preview 7 Linux CI에서 Xvfb 가상 화면을 통한 25초간의 익명 실행 및 빈 프로필 초기화 후 SQLite `quick_check`를 검증했으나, 이는 실제 데스크톱 테스트와 다릅니다. **운영체제의 보안 기능을 끄지 마세요.**
@@ -77,7 +77,7 @@
 
 곡명, 아티스트명, 앨범명, 플레이리스트명, 사용자 보충 정보 및 Spotify가 제공한 원문은 번역하지 않습니다. 기록 집계의 날짜 경계(JST), 재생 시간·횟수·순위, 이미지 조회 동의 여부, 저장된 프로필도 변경하지 않습니다. WebView가 설정을 불러오기 전에 나타나는 중복 실행 또는 저장 위치 경고는 5개 언어를 함께 표시합니다. OS에서 제공하는 파일 선택 창이나 날짜 선택 달력은 시스템 언어를 따를 수 있습니다.
 
-[언어 안내](docs/languages.md)
+[언어 안내](../languages.md)
 
 <details>
 <summary>5개 언어의 화면 비교</summary>
@@ -86,11 +86,11 @@ Windows에서 동일한 가상 프로필과 집계 조건을 유지한 채 표�
 
 | 日本語 | English |
 | --- | --- |
-| ![일본어 개요](docs/demo-language-ja.png) | ![영어 개요](docs/demo-language-en.png) |
+| ![일본어 개요](../demo-language-ja.png) | ![영어 개요](../demo-language-en.png) |
 | **简体中文** | **繁體中文** |
-| ![중국어 간체 개요](docs/demo-language-zh-cn.png) | ![중국어 번체 개요](docs/demo-language-zh-tw.png) |
+| ![중국어 간체 개요](../demo-language-zh-cn.png) | ![중국어 번체 개요](../demo-language-zh-tw.png) |
 | **한국어** | |
-| ![한국어 개요](docs/demo-language-ko.png) | |
+| ![한국어 개요](../demo-language-ko.png) | |
 
 </details>
 
@@ -112,13 +112,13 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 <details>
 <summary>개요 대시보드 예시</summary>
 
-![가상 v0.4 개요 화면: 청취 집계, 상위 항목, 자료별 기록 범위, 전체 범위 탐색 막대](docs/demo-dashboard.png)
+![가상 v0.4 개요 화면: 청취 집계, 상위 항목, 자료별 기록 범위, 전체 범위 탐색 막대](../demo-dashboard.png)
 
 </details>
 
 ### 수년간의 기록에서 궁금한 하루까지
 
-![전체 기간의 월별 그래프와 2024년 2월 일별 확대 화면. 전체 범위 탐색 막대에 월별 추이가 유지됨](docs/demo-overview.png)
+![전체 기간의 월별 그래프와 2024년 2월 일별 확대 화면. 전체 범위 탐색 막대에 월별 추이가 유지됨](../demo-overview.png)
 
 *v0.3에서 추가된 확대 화면 예시이며 현재 버전에서도 사용할 수 있습니다.*
 
@@ -140,7 +140,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 <details>
 <summary>작품 및 재생 기록 상세 정보</summary>
 
-![가상의 곡 상세 정보: 기록 날짜, 횟수, 출처, 저장 여부, 플레이리스트, URI](docs/demo-detail.png)
+![가상의 곡 상세 정보: 기록 날짜, 횟수, 출처, 저장 여부, 플레이리스트, URI](../demo-detail.png)
 
 </details>
 
@@ -160,7 +160,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 - 2025 Club과 Role 코드는 Spotify [공식 Wrapped 허브](https://newsroom.spotify.com/2025-wrapped/) 및 [공식 Club 안내](https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/)에 공개된 명칭 사전과 일치할 때만 설명합니다. 확인되지 않은 코드나 다른 연도의 명칭은 추정하지 않습니다.
 - 공식 내보내기 자료에 없거나 스크린샷을 보고 직접 입력한 정보는 사용자 보충 정보이며 공식 값이 아닙니다.
 
-![가상의 2025년 돌아보기 화면: 달력 연도별 자체 집계, 공식 기록, 사용자 입력 장르명을 구분](docs/demo-year.png)
+![가상의 2025년 돌아보기 화면: 달력 연도별 자체 집계, 공식 기록, 사용자 입력 장르명을 구분](../demo-year.png)
 
 </details>
 
@@ -171,7 +171,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 <details>
 <summary>발견 후보와 선택 근거 예시</summary>
 
-![HTTP 429 일시 중지 중에도 직접 설정하거나 이미 가져온 이미지를 유지하는 가상의 다크 테마 화면](docs/demo-discovery.png)
+![HTTP 429 일시 중지 중에도 직접 설정하거나 이미 가져온 이미지를 유지하는 가상의 다크 테마 화면](../demo-discovery.png)
 
 *v0.2.1의 익명 모의 테스트 예시입니다. 테스트는 대기 시간을 단축했으며 실제 대기 시간은 최소 60초로 서비스의 지정 및 원인에 따라 달라집니다.*
 
@@ -195,7 +195,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 <details>
 <summary>구성비 차트와 관측 건수 예시</summary>
 
-![가상의 선택 파일 비트레이트 주별 구성비, 선택한 데이터의 관측·대상·미기록 건수 및 상세 표](docs/demo-technical.png)
+![가상의 선택 파일 비트레이트 주별 구성비, 선택한 데이터의 관측·대상·미기록 건수 및 상세 표](../demo-technical.png)
 
 </details>
 
@@ -203,7 +203,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 
 이미지 기능은 선택 사항이며 프로필별로 기본 설정이 **꺼짐**입니다. **이미지 설정 → 온라인 앨범 커버 표시**를 선택하면 현재 페이지의 앨범을 조회합니다. 직접 지정한 이미지가 있으면 우선 표시합니다.
 
-![직접 제작한 기하학적 테스트 이미지와 대표 커버 설명 및 출처 링크](docs/demo-artwork.png)
+![직접 제작한 기하학적 테스트 이미지와 대표 커버 설명 및 출처 링크](../demo-artwork.png)
 
 *테스트용으로 그린 도형이며 실제로 가져온 앨범 커버가 아닙니다.*
 
@@ -266,7 +266,7 @@ PNG, JPEG, WebP 정지 이미지(8 MiB 이하, 각 변 6,000 px 이하, 1,200만
 
 UI는 **Svelte 5, TypeScript, Vite**, 차트는 **Apache ECharts**, 데스크톱 런타임은 **Tauri 2와 Rust**, 데이터 저장은 **SQLite**를 사용합니다. 파일 선택 및 집계는 Rust에서 처리합니다.
 
-[OS별 Tauri 요구 사항](https://v2.tauri.app/start/prerequisites/), [고정 Rust 툴체인](rust-toolchain.toml), Node.js 24, pnpm 11.25.0을 준비하고 저장소 루트에서 실행하세요.
+[OS별 Tauri 요구 사항](https://v2.tauri.app/start/prerequisites/), [고정 Rust 툴체인](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml), Node.js 24, pnpm 11.25.0을 준비하고 저장소 루트에서 실행하세요.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -282,7 +282,7 @@ pnpm exec tauri dev
 - macOS: `node scripts/native-build.mjs app`
 - Linux: `node scripts/native-build.mjs deb`
 
-[CI 워크플로](.github/workflows/native-preview.yml) 및 [검증 실행 내역](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml)을 확인할 수 있습니다. [Preview 7 CI](https://github.com/Taichi2005/Listening-Atlas-Next/actions/runs/51683511862)는 3개 OS에서 모두 통과했습니다. Rust 테스트 133건 통과(2건 제외), UI 표시 조건 700건 및 독립 검증 400건, 네이티브 IPC 응답 26개의 기존 값 70,508개 비교를 확인했습니다. 검증에는 가상의 데이터를 사용했으며 개인 청취 기록은 사용하지 않았습니다. CI 통과는 물리 데스크톱에서의 GUI 작동이나 개발자 서명·공증을 보장하지 않습니다.
+[CI 워크플로](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) 및 [검증 실행 내역](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml)을 확인할 수 있습니다. [Preview 7 CI](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862)는 3개 OS에서 모두 통과했습니다. Rust 테스트 133건 통과(2건 제외), UI 표시 조건 700건 및 독립 검증 400건, 네이티브 IPC 응답 26개의 기존 값 70,508개 비교를 확인했습니다. 검증에는 가상의 데이터를 사용했으며 개인 청취 기록은 사용하지 않았습니다. CI 통과는 물리 데스크톱에서의 GUI 작동이나 개발자 서명·공증을 보장하지 않습니다.
 
 </details>
 
@@ -292,8 +292,8 @@ pnpm exec tauri dev
 - Next는 이전 Listening Atlas와 독립된 새 프로젝트입니다. 기존 인터페이스 및 사용 경험에서 얻은 교훈을 바탕으로 코드와 에셋을 별도로 구현했습니다. 기존 앱을 덮어쓰거나 데이터를 이전할 필요가 없으며 Spotify 공식 앱이 아닙니다.
 - 사용한 라이브러리의 라이선스 고지는 각 배포 ZIP의 `THIRD_PARTY_NOTICES.txt`에 포함됩니다. 이 고지는 Next 자체의 재사용 조건을 정하는 것이 아닙니다.
 - 연도별 돌아보기, 음악 발견 및 기술 데이터는 내보내기 자료에 포함된 기록만 표시할 수 있습니다. 누락 값은 0이나 부정적 평가와 다릅니다.
-- [문제 보고](https://github.com/Taichi2005/Listening-Atlas-Next/issues) 시 OS, Next 버전, 재현 단계를 알려 주세요. **개인 ZIP이나 DB, 로그 원문, 청취 기록이나 이름이 담긴 스크린샷은 첨부하지 마세요.**
+- [문제 보고](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/issues) 시 OS, Next 버전, 재현 단계를 알려 주세요. **개인 ZIP이나 DB, 로그 원문, 청취 기록이나 이름이 담긴 스크린샷은 첨부하지 마세요.**
 
 </details>
 
-[릴리스 노트 및 다운로드](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [GitHub에서 이미지와 함께 읽기](https://github.com/Taichi2005/Listening-Atlas-Next/blob/main/README.ko.md)
+[릴리스 노트 및 다운로드](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [GitHub에서 이미지와 함께 읽기](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/docs/readme/README.ko.md)

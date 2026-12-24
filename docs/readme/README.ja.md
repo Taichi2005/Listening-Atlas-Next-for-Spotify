@@ -1,16 +1,16 @@
-![Listening Atlas Next。聴取履歴を地図のようにたどる、ミント色の等高線の表紙](docs/atlas-cover.svg)
+![Listening Atlas Next。聴取履歴を地図のようにたどる、ミント色の等高線の表紙](../atlas-cover.svg)
 
 # Listening Atlas Next
 
-[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
+[English](../../README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
 **あの頃、何をよく聴いていた？** Spotifyから受け取ったデータを、自分のパソコンだけで使える音楽のアーカイブに。日々の聴取時間、何度も戻った曲、一つひとつの再生記録をたどれます。アプリへのSpotifyアカウント連携やAPIキーの設定は不要です。
 
 `v0.5.0 · Preview 7` · `5言語対応` · `Windows / macOS / Linux`
 
-**[Preview 7をダウンロード →](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7)** · [すべてのリリース](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [はじめに](#はじめに) · [画面ガイド](#画面ガイド) · [プライバシー](#プライバシーと保存先)
+**[Preview 7をダウンロード →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [すべてのリリース](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [はじめに](#はじめに) · [画面ガイド](#画面ガイド) · [プライバシー](#プライバシーと保存先)
 
-![匿名の5言語テスト用プロファイルによる日本語の概要画面](docs/demo-language-ja.png)
+![匿名の5言語テスト用プロファイルによる日本語の概要画面](../demo-language-ja.png)
 
 *掲載する画面写真はすべて架空のデータと自作のテスト用画像によるものです。利用者のSpotify履歴や外部サービスから取得した実際のジャケットは含みません。*
 
@@ -20,11 +20,11 @@ OSに合うZIPを選んでください。GitHubの **Source code** は開発用�
 
 | お使いの環境 | Preview 7の配布ファイル | 展開後の操作 |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` を起動（WebView2 Runtimeが必要）。 |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app` を「アプリケーション」へ。Intel Mac用ではありません。バイナリが指定する最小OSはmacOS 11.0です。 |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | `.deb` をパッケージインストーラーで開きます（glibc 2.39、GTK 3、WebKitGTK 4.1が必要）。 |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` を起動（WebView2 Runtimeが必要）。 |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app` を「アプリケーション」へ。Intel Mac用ではありません。バイナリが指定する最小OSはmacOS 11.0です。 |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | `.deb` をパッケージインストーラーで開きます（glibc 2.39、GTK 3、WebKitGTK 4.1が必要）。 |
 
-詳細な検証範囲とOS要件は [リリースノート](https://github.com/Taichi2005/Listening-Atlas-Next/releases/tag/atlas-next-v0.5.0-preview.7) をご覧ください。
+詳細な検証範囲とOS要件は [リリースノート](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) をご覧ください。
 
 > [!IMPORTANT]
 > プレビュー版です。WindowsとLinuxは未署名、macOSはad-hoc署名のみ（Developer ID署名・公証なし）です。Windowsでは実機GUIを確認済みですが、macOS・Linuxの物理デスクトップ上のGUI起動は未確認です。Preview 7のLinux CIではXvfb仮想画面上で25秒の匿名起動と空プロファイルのSQLite `quick_check` を確認していますが、物理デスクトップでの検証ではありません。**OSの保護を無効にしないでください。**
@@ -77,7 +77,7 @@ OSに合うZIPを選んでください。GitHubの **Source code** は開発用�
 
 曲名、名義、アルバム名、プレイリスト名、本人補足、Spotifyが提供した原文の値は翻訳しません。記録日時の集計境界（JST）、再生時間・回数・順位、画像取得への同意、保存済みプロファイルも変わりません。WebViewが設定を読み込む前の重複起動・保存先警告は5言語をまとめて表示します。OS標準のファイル選択や日付入力カレンダーは環境の言語に従う場合があります。
 
-[言語ガイド](docs/languages.md)
+[言語ガイド](../languages.md)
 
 <details>
 <summary>5言語の画面を比較する</summary>
@@ -86,11 +86,11 @@ Windows上の同じ架空プロファイルで、集計条件を変えずに表�
 
 | 日本語 | English |
 | --- | --- |
-| ![日本語の概要](docs/demo-language-ja.png) | ![English overview](docs/demo-language-en.png) |
+| ![日本語の概要](../demo-language-ja.png) | ![English overview](../demo-language-en.png) |
 | **简体中文** | **繁體中文** |
-| ![简体中文概览](docs/demo-language-zh-cn.png) | ![繁體中文概覽](docs/demo-language-zh-tw.png) |
+| ![简体中文概览](../demo-language-zh-cn.png) | ![繁體中文概覽](../demo-language-zh-tw.png) |
 | **한국어** | |
-| ![한국어 개요](docs/demo-language-ko.png) | |
+| ![한국어 개요](../demo-language-ko.png) | |
 
 </details>
 
@@ -112,13 +112,13 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 <details>
 <summary>概要のダッシュボード</summary>
 
-![匿名データによる0.4の概要。集計、上位曲、資料別範囲、全域レール](docs/demo-dashboard.png)
+![匿名データによる0.4の概要。集計、上位曲、資料別範囲、全域レール](../demo-dashboard.png)
 
 </details>
 
 ### 数年から、気になる一日まで
 
-![上は全期間の月別グラフ、下は2024年2月の拡大例。全域レールの月別の推移は残る](docs/demo-overview.png)
+![上は全期間の月別グラフ、下は2024年2月の拡大例。全域レールの月別の推移は残る](../demo-overview.png)
 
 *0.3で追加した拡大例。現在の版でも使えます。*
 
@@ -140,7 +140,7 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 <details>
 <summary>作品と記録の聴取詳細</summary>
 
-![匿名の曲詳細。記録期間、回数、資料、保存、プレイリスト、URI](docs/demo-detail.png)
+![匿名の曲詳細。記録期間、回数、資料、保存、プレイリスト、URI](../demo-detail.png)
 
 </details>
 
@@ -160,7 +160,7 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 - 2025 Club・Roleのコードは、[Spotify公式Wrappedハブ](https://newsroom.spotify.com/2025-wrapped/) と [公式Club説明](https://newsroom.spotify.com/2025-12-03/wrapped-clubs-overview/) に掲載の名称辞書と一致する場合だけ説明。未確認コードや他の年への推定はしません。
 - 公式資料にない項目やスクリーンショットから本人が記録した覚え書きは、公式値扱いしません。
 
-![架空の2025年画面。独自暦年集計、公式記録、本人補足を分離](docs/demo-year.png)
+![架空の2025年画面。独自暦年集計、公式記録、本人補足を分離](../demo-year.png)
 
 </details>
 
@@ -171,7 +171,7 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 <details>
 <summary>候補と理由の画面例</summary>
 
-![匿名のダークテーマ発掘。HTTP429の停止中も手動・取得済み画像を維持](docs/demo-discovery.png)
+![匿名のダークテーマ発掘。HTTP429の停止中も手動・取得済み画像を維持](../demo-discovery.png)
 
 *0.2.1の匿名モック例です。実動作の待機時間は最低60秒で、サービスと原因に応じます（テストは短縮）。*
 
@@ -195,7 +195,7 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 <details>
 <summary>構成比グラフと観測母数の画面例</summary>
 
-![匿名の選択ファイルビットレートの週別構成比、選択点の観測数・対象数・未記録と表](docs/demo-technical.png)
+![匿名の選択ファイルビットレートの週別構成比、選択点の観測数・対象数・未記録と表](../demo-technical.png)
 
 </details>
 
@@ -203,7 +203,7 @@ Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進
 
 画像機能は任意で、プロファイルごとに初期状態では**オフ**です。**「画像設定」→「オンラインのジャケット画像を表示」** を選ぶと、表示ページのアルバムを照合します。手動の画像がある場合はそちらを優先します。
 
-![画像の詳細。幾何学的なテスト画像、代表ジャケットの説明と出典](docs/demo-artwork.png)
+![画像の詳細。幾何学的なテスト画像、代表ジャケットの説明と出典](../demo-artwork.png)
 
 *テスト用の自作図形であり、取得した実際のジャケットではありません。*
 
@@ -266,7 +266,7 @@ PNG・JPEG・WebPの静止画（8 MiB以下、各辺6,000 px以下、1,200万画
 
 UIは **Svelte 5、TypeScript、Vite**、グラフは **Apache ECharts**、デスクトップ部分は **Tauri 2、Rust**、保存は **SQLite**。ファイル選択と集計はRustが担当します。
 
-[OS別Tauri前提環境](https://v2.tauri.app/start/prerequisites/)、[固定Rustツールチェーン](rust-toolchain.toml)、Node.js 24、pnpm 11.25.0を用意し、リポジトリルートで実行します。
+[OS別Tauri前提環境](https://v2.tauri.app/start/prerequisites/)、[固定Rustツールチェーン](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml)、Node.js 24、pnpm 11.25.0を用意し、リポジトリルートで実行します。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -282,7 +282,7 @@ pnpm exec tauri dev
 - macOS: `node scripts/native-build.mjs app`
 - Linux: `node scripts/native-build.mjs deb`
 
-[CI定義](.github/workflows/native-preview.yml) と [検証履歴](https://github.com/Taichi2005/Listening-Atlas-Next/actions/workflows/native-preview.yml) で確認できます。[Preview 7のCI](https://github.com/Taichi2005/Listening-Atlas-Next/actions/runs/51683511862) は3OS全成功。Rustテスト133件合格・2件除外、UI 700条件・独立400条件、native IPC 26応答の旧値70,508の比較を確認。本人の記録は使用せず合成データを使っています。CIの通過は物理デスクトップでのGUI動作や署名・公証の保証ではありません。
+[CI定義](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) と [検証履歴](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) で確認できます。[Preview 7のCI](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862) は3OS全成功。Rustテスト133件合格・2件除外、UI 700条件・独立400条件、native IPC 26応答の旧値70,508の比較を確認。本人の記録は使用せず合成データを使っています。CIの通過は物理デスクトップでのGUI動作や署名・公証の保証ではありません。
 
 </details>
 
@@ -292,8 +292,8 @@ pnpm exec tauri dev
 - Nextは旧Listening Atlasと独立した新規プロジェクトです。旧版の画面や使い勝手から学びながらコード・資産を独立して実装し、旧版への上書き・データ移行は不要です。Spotify公式アプリではありません。
 - 使用ライブラリのライセンス通知は配布ZIPの `THIRD_PARTY_NOTICES.txt` に同梱します。この通知はNext本体の再利用条件を定めるものではありません。
 - 振り返り・発掘・技術データで表示できるのはエクスポートに含まれる項目だけです。欠測は0や低評価とは別です。
-- [不具合報告](https://github.com/Taichi2005/Listening-Atlas-Next/issues) にはOS、Nextの版、再現手順を添えてください。**個人のZIP・DB・ログ原文・履歴や名前が写った画像は添付しないでください。**
+- [不具合報告](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/issues) にはOS、Nextの版、再現手順を添えてください。**個人のZIP・DB・ログ原文・履歴や名前が写った画像は添付しないでください。**
 
 </details>
 
-[配布版と変更履歴](https://github.com/Taichi2005/Listening-Atlas-Next/releases) · [画像付きREADMEをGitHubで読む](https://github.com/Taichi2005/Listening-Atlas-Next/blob/main/README.ja.md)
+[配布版と変更履歴](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [画像付きREADMEをGitHubで読む](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/docs/readme/README.ja.md)

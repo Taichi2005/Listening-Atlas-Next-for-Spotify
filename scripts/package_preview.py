@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib, io, json, os, platform, subprocess, sys, tarfile, tempfile, zipfile
 from notices import ROOT
+from readme_links import verify_readme_links
 
 version=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
 system=platform.system()
@@ -74,7 +75,8 @@ for path,rel in payload:
                         safe=basename if len(basename)<128 and all(c.isascii() and (c.isalnum() or c in '._-') for c in basename) else 'payload'
                         audit_bytes(stream.read(),rel+' member '+safe)
 
-documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-dashboard.png','demo-detail.png','demo-year.png','demo-discovery.png','demo-technical.png','demo-artwork.png','languages.md','demo-language-ja.png','demo-language-en.png','demo-language-zh-cn.png','demo-language-zh-tw.png','demo-language-ko.png')]
+documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-dashboard.png','demo-detail.png','demo-year.png','demo-discovery.png','demo-technical.png','demo-artwork.png','languages.md','demo-language-ja.png','demo-language-en.png','demo-language-zh-cn.png','demo-language-zh-tw.png','demo-language-ko.png','readme/README.ja.md','readme/README.zh-CN.md','readme/README.zh-TW.md','readme/README.ko.md')]
+verify_readme_links({rel:path.read_bytes() for path,rel in [(ROOT/'README.md','README.md')]+documentation})
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for path,rel in payload+[(ROOT/'README.md','README.md'),(notice,notice.name)]+documentation:
         z.write(path,rel)
