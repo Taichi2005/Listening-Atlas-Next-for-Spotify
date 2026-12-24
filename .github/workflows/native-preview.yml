@@ -40,13 +40,13 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: Build Windows portable executable
         if: runner.os == 'Windows'
-        run: pnpm exec tauri build --no-bundle --ci -- --locked
+        run: node scripts/native-build.mjs portable
       - name: Build macOS app bundle
         if: runner.os == 'macOS'
-        run: pnpm exec tauri build --bundles app --ci -- --locked
+        run: node scripts/native-build.mjs app
       - name: Build Debian package
         if: runner.os == 'Linux'
-        run: pnpm exec tauri build --bundles deb --ci -- --locked
+        run: node scripts/native-build.mjs deb
       - name: Collect notices and package only explicit outputs
         run: |
           cargo fetch --manifest-path src-tauri/Cargo.toml --locked

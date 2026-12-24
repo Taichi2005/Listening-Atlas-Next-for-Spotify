@@ -32,7 +32,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 pnpm run build
 cargo test --manifest-path src-tauri/Cargo.toml --locked
-pnpm exec tauri build --no-bundle -- --locked
+node scripts/native-build.mjs portable
 ```
 
 実行ファイルは `src-tauri/target/release/listening-atlas-next`（Windowsでは `.exe`）です。開発起動は `pnpm exec tauri dev`。Windowsの実行にはWebView2が必要です。成果物を公開するときはソースと合成テストだけを対象とし、実データZIPやプロフィールDBは含めません。
