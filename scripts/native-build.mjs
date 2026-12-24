@@ -27,6 +27,17 @@ for(const [from,to] of mappings){
 }
 if(process.platform==='win32')flags.push('-Clink-arg=/PDBALTPATH:%_PDB%');
 const env={...process.env,CARGO_ENCODED_RUSTFLAGS:flags.join('\x1f')};
+// C/C++ dependencies can also embed __FILE__ or compiler debug paths.
+// Unix GCC/Clang prefix maps cover native objects that Rust remapping alone cannot.
+if(process.platform!=='win32'){
+  const nativeFlags=mappings.flatMap(([from,to])=>[
+    '-ffile-prefix-map='+from+'='+to,
+    '-fdebug-prefix-map='+from+'='+to,
+    '-fmacro-prefix-map='+from+'='+to
+  ]).map(x=>JSON.stringify(x)).join(' ');
+  for(const key of ['CFLAGS','CXXFLAGS'])env[key]=[env[key]||'',nativeFlags].filter(Boolean).join(' ');
+  env.CC_SHELL_ESCAPED_FLAGS='1';
+}
 const result = spawnSync(process.execPath, [cli,'build',...format,'--ci','--','--locked'], {cwd:root,stdio:'inherit',shell:false,env});
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

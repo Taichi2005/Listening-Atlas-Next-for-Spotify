@@ -31,18 +31,25 @@ else:
     payload=[(matches[0],matches[0].name)]
 # Fail closed if a developer's build path leaked through rustc, native linking, or bundle metadata.
 # This runs before archiving, including CI-produced bundles, and prints only the relative asset name.
-private_paths={str(ROOT.resolve()),str(Path.home().resolve()),str(Path(os.environ.get('CARGO_HOME',Path.home()/'.cargo')).resolve()),str(Path(os.environ.get('RUSTUP_HOME',Path.home()/'.rustup')).resolve())}
-needles=set()
-for raw in private_paths:
+private_paths={
+    'workspace':str(ROOT.resolve()),
+    'home':str(Path.home().resolve()),
+    'cargo':str(Path(os.environ.get('CARGO_HOME',Path.home()/'.cargo')).resolve()),
+    'rustup':str(Path(os.environ.get('RUSTUP_HOME',Path.home()/'.rustup')).resolve())
+}
+needles={}
+for category,raw in private_paths.items():
     if len(raw)<5: continue
     for path_variant in {raw,raw.replace(chr(92),'/'),raw.replace('/',chr(92))}:
         for enc in ('utf-8','utf-16le'):
             needle=path_variant.encode(enc)
-            needles.add(needle.lower() if system=='Windows' else needle)
+            needle=needle.lower() if system=='Windows' else needle
+            needles.setdefault(needle,set()).add(category)
 def audit_bytes(content,rel):
     content=content.lower() if system=='Windows' else content
-    if any(n in content for n in needles):
-        raise SystemExit('Refusing to package an embedded local build path in '+rel)
+    categories=sorted({c for needle,kinds in needles.items() if needle in content for c in kinds})
+    if categories:
+        raise SystemExit('Refusing to package an embedded local build path in '+rel+' (category: '+', '.join(categories)+')')
 for path,rel in payload:
     audit_bytes(path.read_bytes(),rel)
     if system=='Linux' and path.suffix=='.deb':
@@ -56,7 +63,10 @@ for path,rel in payload:
                     if member.isfile():
                         stream=tar.extractfile(member)
                         if stream is None: raise SystemExit('Cannot inspect Debian payload')
-                        audit_bytes(stream.read(),rel+' member')
+                        # Print only a controlled relative basename and category; never raw path bytes.
+                        basename=member.name.rsplit('/',1)[-1]
+                        safe=basename if len(basename)<128 and all(c.isascii() and (c.isalnum() or c in '._-') for c in basename) else 'payload'
+                        audit_bytes(stream.read(),rel+' member '+safe)
 
 documentation = [(ROOT/'docs'/n, 'docs/'+n) for n in ('atlas-cover.svg','demo-overview.png','demo-dashboard.png','demo-detail.png','demo-year.png','demo-discovery.png','demo-technical.png','demo-artwork.png')]
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
