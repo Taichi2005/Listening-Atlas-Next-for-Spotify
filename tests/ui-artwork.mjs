@@ -51,6 +51,7 @@ function mock(pictures){
     switch(cmd){
       case 'profiles':return profiles;
       case 'online_artwork_enabled':return false;
+      case 'online_artwork_pause':case 'online_artwork_resume':return null;
       case 'cancel_online_artwork':return null;
       case 'create_profile':{const p={id:'unused',name:args.name};return p;}
       case 'artwork_lookup':
@@ -185,5 +186,6 @@ try{
   await context.close();
   console.log('PASS artwork: 7 target modes × 5 widths × 2 themes; batch <=16, track/album fallback, replace/remove, invalid/cancel, direct album, delayed profile isolation, keyboard modal and profile focus; no external requests or page errors.');
 }finally{await browser.close();}
+
 
 

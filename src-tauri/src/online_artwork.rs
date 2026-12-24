@@ -10,7 +10,7 @@ use std::{
     io::Read,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex, OnceLock, TryLockError,
+        Arc, Mutex, OnceLock, TryLockError,
     },
     thread,
     time::{Duration, Instant},
@@ -30,7 +30,6 @@ const MAX_ENTRIES: usize = 96;
 const MAX_CACHE_BYTES: usize = 32 * 1024 * 1024;
 const FOUND_TTL: Duration = Duration::from_secs(30 * 60);
 const MISS_TTL: Duration = Duration::from_secs(5 * 60);
-const ERROR_TTL: Duration = Duration::from_secs(30);
 const RATE_SPACING: Duration = Duration::from_millis(1050);
 const UA: &str = concat!(
     "Listening-Atlas-Next/",
@@ -44,6 +43,7 @@ enum Outcome {
     Missing,
     Ambiguous,
     Error,
+    Deferred,
     Disabled,
 }
 impl Outcome {
@@ -53,6 +53,7 @@ impl Outcome {
             Self::Missing => "missing",
             Self::Ambiguous => "ambiguous",
             Self::Error => "error",
+            Self::Deferred => "deferred",
             Self::Disabled => "disabled",
         }
     }
@@ -69,7 +70,6 @@ impl Outcome {
     fn ttl(&self) -> Duration {
         match self {
             Self::Found { .. } => FOUND_TTL,
-            Self::Error => ERROR_TTL,
             _ => MISS_TTL,
         }
     }
@@ -520,11 +520,13 @@ trait Transport: Send + Sync {
 
 struct HttpTransport {
     client: OnceLock<Result<Client, ()>>,
+    circuit: Arc<ProviderCircuit>,
 }
 impl HttpTransport {
-    fn new() -> Self {
+    fn new(circuit: Arc<ProviderCircuit>) -> Self {
         Self {
             client: OnceLock::new(),
+            circuit,
         }
     }
     fn confirm_release_group(
@@ -552,6 +554,7 @@ impl HttpTransport {
                     .no_proxy()
                     .referer(false)
                     .redirect(Policy::none())
+                    .retry(reqwest::retry::never())
                     .connect_timeout(Duration::from_secs(4))
                     .timeout(Duration::from_secs(10))
                     .build()
@@ -562,68 +565,360 @@ impl HttpTransport {
     }
 }
 
-#[derive(Default)]
-struct RateGate {
-    next: Option<Instant>,
-    backoff: Option<Instant>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Provider {
+    MusicBrainz,
+    CoverArt,
 }
-static MB_RATE: OnceLock<Mutex<RateGate>> = OnceLock::new();
-static CAA_RATE: OnceLock<Mutex<RateGate>> = OnceLock::new();
-fn rate(is_mb: bool) -> &'static Mutex<RateGate> {
-    if is_mb {
-        MB_RATE.get_or_init(Default::default)
-    } else {
-        CAA_RATE.get_or_init(Default::default)
+impl Provider {
+    fn name(self) -> &'static str {
+        match self {
+            Self::MusicBrainz => "musicbrainz",
+            Self::CoverArt => "coverart",
+        }
+    }
+    fn index(self) -> usize {
+        match self {
+            Self::MusicBrainz => 0,
+            Self::CoverArt => 1,
+        }
     }
 }
-fn before_request(is_mb: bool, active: &dyn Fn() -> bool) -> Result<(), Outcome> {
-    loop {
-        if !active() {
-            return Err(Outcome::Disabled);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PauseKind {
+    RateLimited,
+    Unavailable,
+    Timeout,
+    Connection,
+    Http,
+    StateError,
+}
+impl PauseKind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::RateLimited => "rate_limited",
+            Self::Unavailable => "unavailable",
+            Self::Timeout => "timeout",
+            Self::Connection => "connection",
+            Self::Http => "http",
+            Self::StateError => "state_error",
         }
-        let mut state = rate(is_mb).lock().map_err(|_| Outcome::Error)?;
-        let now = Instant::now();
-        if state.backoff.is_some_and(|time| time > now) {
-            return Err(Outcome::Error);
-        }
-        let next = state.next.filter(|time| *time > now);
-        if let Some(time) = next.filter(|_| is_mb) {
-            drop(state);
-            thread::sleep((time - now).min(Duration::from_millis(50)));
-            continue;
-        }
-        if is_mb {
-            state.next = Some(now + RATE_SPACING);
-        }
-        return Ok(());
     }
 }
-fn backoff(is_mb: bool, response: &reqwest::blocking::Response) {
-    let raw = response
-        .headers()
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Zone {
+    Global,
+    Ip,
+    UserAgent,
+    Unknown,
+}
+impl Zone {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Global => "global",
+            Self::Ip => "ip",
+            Self::UserAgent => "user_agent",
+            Self::Unknown => "unknown",
+        }
+    }
+    fn from_headers(headers: &header::HeaderMap) -> Self {
+        // Only a fixed category is exposed. Never emit X-RateLimit-Who,
+        // raw headers, URL, response body, or any personal identifiers.
+        match headers
+            .get("x-ratelimit-zone")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "global" => Self::Global,
+            "ip" => Self::Ip,
+            "user_agent" | "user-agent" | "useragent" | "ua" => Self::UserAgent,
+            _ => Self::Unknown,
+        }
+    }
+}
+#[derive(Clone, Debug)]
+struct Pause {
+    provider: Provider,
+    kind: PauseKind,
+    http_status: Option<u16>,
+    zone: Zone,
+    retry_at: i64,
+    // Monotonic time is authoritative for cooldown. An unrepresentably large
+    // Retry-After is treated as a pause that cannot be resumed in this process.
+    until: Option<Instant>,
+}
+impl Pause {
+    fn value(&self) -> Value {
+        json!({"provider":self.provider.name(),"kind":self.kind.name(),
+            "httpStatus":self.http_status,"zone":self.zone.name(),"retryAt":self.retry_at})
+    }
+    fn restore(value: &Value) -> Result<Self, String> {
+        let invalid = || "Invalid saved provider pause.".to_owned();
+        let map = value.as_object().ok_or_else(invalid)?;
+        // Only these five non-personal fields may survive a restart.
+        if map.len() != 5 {
+            return Err(invalid());
+        }
+        let provider = match map.get("provider").and_then(Value::as_str) {
+            Some("musicbrainz") => Provider::MusicBrainz,
+            Some("coverart") => Provider::CoverArt,
+            _ => return Err(invalid()),
+        };
+        let kind = match map.get("kind").and_then(Value::as_str) {
+            Some("rate_limited") => PauseKind::RateLimited,
+            Some("unavailable") => PauseKind::Unavailable,
+            Some("timeout") => PauseKind::Timeout,
+            Some("connection") => PauseKind::Connection,
+            Some("http") => PauseKind::Http,
+            Some("state_error") => PauseKind::StateError,
+            _ => return Err(invalid()),
+        };
+        let zone = match map.get("zone").and_then(Value::as_str) {
+            Some("global") => Zone::Global,
+            Some("ip") => Zone::Ip,
+            Some("user_agent") => Zone::UserAgent,
+            Some("unknown") => Zone::Unknown,
+            _ => return Err(invalid()),
+        };
+        let http_status = match map.get("httpStatus").ok_or_else(invalid)? {
+            Value::Null => None,
+            v => Some(
+                v.as_u64()
+                    .and_then(|n| u16::try_from(n).ok())
+                    .ok_or_else(invalid)?,
+            ),
+        };
+        let valid_status = match kind {
+            PauseKind::RateLimited => {
+                http_status == Some(429) || (http_status == Some(503) && zone != Zone::Unknown)
+            }
+            PauseKind::Unavailable => matches!(http_status, Some(502 | 503 | 504)),
+            PauseKind::Timeout => {
+                http_status == Some(408) || (http_status.is_none() && zone == Zone::Unknown)
+            }
+            PauseKind::Connection | PauseKind::StateError => {
+                http_status.is_none() && zone == Zone::Unknown
+            }
+            PauseKind::Http => matches!(http_status, Some(401 | 403 | 500..=501 | 505..=599)),
+        };
+        if !valid_status {
+            return Err(invalid());
+        }
+        let retry_at = map
+            .get("retryAt")
+            .and_then(Value::as_i64)
+            .filter(|n| *n > 0 && *n <= 8_640_000_000_000_000)
+            .ok_or_else(invalid)?;
+        let remaining = retry_at
+            .saturating_sub(chrono::Utc::now().timestamp_millis())
+            .max(0) as u64;
+        Ok(Self {
+            provider,
+            kind,
+            http_status,
+            zone,
+            retry_at,
+            until: Instant::now().checked_add(Duration::from_millis(remaining)),
+        })
+    }
+    fn ready(&self, now: Instant) -> bool {
+        self.until.is_some_and(|deadline| deadline <= now)
+    }
+}
+const MIN_PAUSE_SECONDS: u64 = 60;
+fn retry_seconds(headers: &header::HeaderMap) -> u64 {
+    let raw = headers
         .get(header::RETRY_AFTER)
-        .and_then(|v| v.to_str().ok());
-    let secs = raw
-        .and_then(|s| s.parse::<u64>().ok())
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim);
+    // Preserve server-specified durations above the minimum, including
+    // HTTP-date, without shortening the server's requested cooldown.
+    raw.and_then(|s| s.parse::<u64>().ok())
         .or_else(|| {
             raw.and_then(|s| chrono::DateTime::parse_from_rfc2822(s).ok())
                 .map(|dt| {
-                    (dt.with_timezone(&chrono::Utc) - chrono::Utc::now())
-                        .num_seconds()
-                        .max(0) as u64
+                    let ms = (dt.with_timezone(&chrono::Utc) - chrono::Utc::now())
+                        .num_milliseconds()
+                        .max(0);
+                    ms.saturating_add(999) as u64 / 1000
                 })
         })
-        .unwrap_or(60)
-        .clamp(60, 86400);
-    if let Ok(mut state) = rate(is_mb).lock() {
-        let until = Instant::now() + Duration::from_secs(secs);
-        state.backoff = Some(state.backoff.map_or(until, |old| old.max(until)));
+        .unwrap_or(MIN_PAUSE_SECONDS)
+        .max(MIN_PAUSE_SECONDS)
+}
+#[derive(Default)]
+struct CircuitState {
+    mb_next: Option<Instant>,
+    pauses: [Option<Pause>; 2],
+}
+impl CircuitState {
+    fn current(&self) -> Option<&Pause> {
+        self.pauses
+            .iter()
+            .flatten()
+            .max_by_key(|pause| pause.retry_at)
     }
 }
+/// A provider outage applies to the entire process, not a particular
+/// listening profile. Both providers are needed for a new album lookup.
+/// Pauses are sticky: reaching the retry time alone does not send requests.
+#[derive(Default)]
+struct ProviderCircuit {
+    state: Mutex<CircuitState>,
+}
+static APP_CIRCUIT: OnceLock<Arc<ProviderCircuit>> = OnceLock::new();
+impl ProviderCircuit {
+    fn current_pause(&self) -> Option<Value> {
+        self.state
+            .lock()
+            .ok()
+            .and_then(|s| s.current().map(Pause::value))
+    }
+    fn restore_pause(&self, value: &Value) -> Result<(), String> {
+        let pause = Pause::restore(value)?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "Provider unavailable.".to_owned())?;
+        let slot = &mut state.pauses[pause.provider.index()];
+        // Startup recovery and repeated loading must not shorten an existing
+        // rate-limit deadline even when the wall clock changes.
+        if slot
+            .as_ref()
+            .is_none_or(|old| match (old.until, pause.until) {
+                (None, Some(_)) => false,
+                (Some(old), Some(new)) => new >= old,
+                _ => true,
+            })
+        {
+            *slot = Some(pause);
+        }
+        Ok(())
+    }
+    fn paused(&self) -> bool {
+        self.state.lock().map_or(true, |s| s.current().is_some())
+    }
+    fn resume(&self) -> Option<Value> {
+        let mut state = self.state.lock().ok()?;
+        let now = Instant::now();
+        if state.pauses.iter().flatten().any(|pause| !pause.ready(now)) {
+            return state.current().map(Pause::value);
+        }
+        // Manual resume after all provider deadlines. Retain the actual
+        // MusicBrainz spacing guard even when a pause is cleared.
+        state.pauses = [None, None];
+        None
+    }
+    fn open(
+        &self,
+        provider: Provider,
+        kind: PauseKind,
+        http_status: Option<u16>,
+        zone: Zone,
+        secs: u64,
+    ) {
+        let secs = secs.max(MIN_PAUSE_SECONDS);
+        let now = Instant::now();
+        let retry_at = chrono::Utc::now()
+            .timestamp_millis()
+            .saturating_add(secs.saturating_mul(1000).min(i64::MAX as u64) as i64)
+            .min(8_640_000_000_000_000); // maximum representable JavaScript Date
+        let pause = Pause {
+            provider,
+            kind,
+            http_status,
+            zone,
+            retry_at,
+            until: now.checked_add(Duration::from_secs(secs)),
+        };
+        if let Ok(mut state) = self.state.lock() {
+            let slot = &mut state.pauses[provider.index()];
+            // Concurrent/late responses may extend but never shorten pause.
+            if slot
+                .as_ref()
+                .is_none_or(|old| match (old.until, pause.until) {
+                    (None, Some(_)) => false,
+                    (Some(old), Some(new)) => new >= old,
+                    _ => true,
+                })
+            {
+                *slot = Some(pause);
+            }
+        }
+    }
+    /// Determine whether an actual HTTP response signals provider-level
+    /// failure. 404 remains a real missing result, not service downtime.
+    fn http_failure(&self, provider: Provider, status: u16, headers: &header::HeaderMap) -> bool {
+        let zone = Zone::from_headers(headers);
+        let kind = match status {
+            429 => PauseKind::RateLimited,
+            503 if zone != Zone::Unknown => PauseKind::RateLimited,
+            502 | 503 | 504 => PauseKind::Unavailable,
+            408 => PauseKind::Timeout,
+            401 | 403 | 500..=599 => PauseKind::Http,
+            _ => return false,
+        };
+        self.open(provider, kind, Some(status), zone, retry_seconds(headers));
+        true
+    }
+    fn transport_failure(&self, provider: Provider, timed_out: bool) {
+        self.open(
+            provider,
+            if timed_out {
+                PauseKind::Timeout
+            } else {
+                PauseKind::Connection
+            },
+            None,
+            Zone::Unknown,
+            MIN_PAUSE_SECONDS,
+        );
+    }
+    fn before_request(&self, provider: Provider, active: &dyn Fn() -> bool) -> Result<(), Outcome> {
+        loop {
+            if !active() {
+                return Err(Outcome::Disabled);
+            }
+            let mut state = self.state.lock().map_err(|_| Outcome::Error)?;
+            if state.current().is_some() {
+                return Err(Outcome::Deferred);
+            }
+            let now = Instant::now();
+            if provider == Provider::MusicBrainz {
+                if let Some(next) = state.mb_next.filter(|time| *time > now) {
+                    drop(state);
+                    thread::sleep((next - now).min(Duration::from_millis(50)));
+                    continue;
+                }
+                state.mb_next = Some(now + RATE_SPACING);
+            }
+            return Ok(());
+        }
+    }
+}
+fn io_timed_out(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::TimedOut
+        || error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<reqwest::Error>())
+            .is_some_and(reqwest::Error::is_timeout)
+}
+#[cfg(test)]
 fn read_bounded(
+    reader: impl Read,
+    max: usize,
+    active: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, Outcome> {
+    read_bounded_with_io(reader, max, active, &|_| {})
+}
+fn read_bounded_with_io(
     mut reader: impl Read,
     max: usize,
     active: &dyn Fn() -> bool,
+    on_io: &dyn Fn(&std::io::Error),
 ) -> Result<Vec<u8>, Outcome> {
     let mut result = Vec::new();
     let mut chunk = [0u8; 8192];
@@ -631,7 +926,14 @@ fn read_bounded(
         if !active() {
             return Err(Outcome::Disabled);
         }
-        let len = reader.read(&mut chunk).map_err(|_| Outcome::Error)?;
+        let len = reader.read(&mut chunk).map_err(|err| {
+            on_io(&err);
+            if active() {
+                Outcome::Error
+            } else {
+                Outcome::Disabled
+            }
+        })?;
         if len == 0 {
             return Ok(result);
         }
@@ -655,7 +957,18 @@ impl Transport for HttpTransport {
         if !active() {
             return Err(Outcome::Disabled);
         }
-        let client = self.client()?;
+        let provider = if is_mb {
+            Provider::MusicBrainz
+        } else {
+            Provider::CoverArt
+        };
+        if self.circuit.paused() {
+            return Err(Outcome::Deferred);
+        }
+        let client = self.client().map_err(|status| {
+            self.circuit.transport_failure(provider, false);
+            status
+        })?;
         // Reject redirects for MusicBrainz metadata. CAA group JSON may
         // follow only the official representative release's verified index.
         // Every image or index hop is separately checked against its target.
@@ -676,7 +989,7 @@ impl Transport for HttpTransport {
                     return Err(Outcome::Error);
                 }
             }
-            before_request(is_mb, active)?;
+            self.circuit.before_request(provider, active)?;
             if !active() {
                 return Err(Outcome::Disabled);
             }
@@ -692,16 +1005,32 @@ impl Transport for HttpTransport {
                 )
                 .header(header::ACCEPT_ENCODING, "identity")
                 .send()
-                .map_err(|_| Outcome::Error)?;
+                .map_err(|err| {
+                    self.circuit.transport_failure(provider, err.is_timeout());
+                    if active() {
+                        Outcome::Error
+                    } else {
+                        Outcome::Disabled
+                    }
+                })?;
+            let status = response.status().as_u16();
+            // Record real provider restrictions even if the original profile
+            // was concurrently disabled. No response body or art is retained.
+            if self
+                .circuit
+                .http_failure(provider, status, response.headers())
+            {
+                return Err(if active() {
+                    Outcome::Error
+                } else {
+                    Outcome::Disabled
+                });
+            }
             if !active() {
                 return Err(Outcome::Disabled);
             }
-            match response.status().as_u16() {
+            match status {
                 404 => return Err(Outcome::Missing),
-                429 | 503 => {
-                    backoff(is_mb, &response);
-                    return Err(Outcome::Error);
-                }
                 301 | 302 | 303 | 307 | 308 if hop < 4 && (is_image || group_id.is_some()) => {
                     let location = response
                         .headers()
@@ -762,7 +1091,10 @@ impl Transport for HttpTransport {
             {
                 return Err(Outcome::Error);
             }
-            let bytes = read_bounded(&mut response, max, active)?;
+            let bytes = read_bounded_with_io(&mut response, max, active, &|error| {
+                self.circuit
+                    .transport_failure(provider, io_timed_out(error));
+            })?;
             if let Some(id) = group_id {
                 let cover = cover_reference(&bytes)?;
                 if let Some(release) = verified_release.as_deref() {
@@ -836,7 +1168,13 @@ impl Cache {
         self.entries.retain(|_, e| e.at.elapsed() < e.value.ttl());
     }
     fn add(&mut self, key: CacheKey, value: Outcome) {
-        if value == Outcome::Disabled {
+        // Status 'error' always denotes a real failed attempt in this
+        // response. Unattempted (deferred) and failed items are never inserted
+        // as negative artwork matches or returned from the cache.
+        if !matches!(
+            value,
+            Outcome::Found { .. } | Outcome::Missing | Outcome::Ambiguous
+        ) {
             return;
         }
         self.purge();
@@ -877,17 +1215,35 @@ pub struct OnlineArtwork {
     /// concurrent external requests, and cancellation never needs this gate.
     gate: Mutex<()>,
     transport: Box<dyn Transport>,
+    circuit: Arc<ProviderCircuit>,
 }
 impl OnlineArtwork {
     pub fn new() -> Self {
-        Self::with_transport(Box::new(HttpTransport::new()))
+        let circuit = APP_CIRCUIT.get_or_init(Default::default).clone();
+        Self::with_circuit(Box::new(HttpTransport::new(circuit.clone())), circuit)
     }
+    #[cfg(test)]
     fn with_transport(transport: Box<dyn Transport>) -> Self {
+        Self::with_circuit(transport, Arc::new(ProviderCircuit::default()))
+    }
+    fn with_circuit(transport: Box<dyn Transport>, circuit: Arc<ProviderCircuit>) -> Self {
         Self {
             cache: Mutex::new(Cache::default()),
             gate: Mutex::new(()),
             transport,
+            circuit,
         }
+    }
+    pub fn current_pause(&self) -> Option<Value> {
+        self.circuit.current_pause()
+    }
+    /// Restore only the fixed public provider status from private app storage.
+    pub fn restore_pause(&self, value: &Value) -> Result<(), String> {
+        self.circuit.restore_pause(value)
+    }
+    /// Deliberate UI action only. Before the deadline this changes nothing.
+    pub fn resume(&self) -> Option<Value> {
+        self.circuit.resume()
     }
     pub fn clear_profile(&self, profile: &str) {
         if let Ok(mut state) = self.cache.lock() {
@@ -901,6 +1257,25 @@ impl OnlineArtwork {
         profile: &str,
         keys: &[ArtworkKey],
         allowed: &AtomicBool,
+    ) -> Result<Value, String> {
+        self.lookup_impl(profile, keys, allowed, false)
+    }
+    /// A cache-only read is safe while waiting for a provider recovery. It does
+    /// not even acquire the fetch gate, let alone contact a provider.
+    pub fn lookup_cached(
+        &self,
+        profile: &str,
+        keys: &[ArtworkKey],
+        allowed: &AtomicBool,
+    ) -> Result<Value, String> {
+        self.lookup_impl(profile, keys, allowed, true)
+    }
+    fn lookup_impl(
+        &self,
+        profile: &str,
+        keys: &[ArtworkKey],
+        allowed: &AtomicBool,
+        cached_only: bool,
     ) -> Result<Value, String> {
         if keys.len() > MAX_KEYS {
             return Err("Too many artwork keys.".into());
@@ -922,15 +1297,53 @@ impl OnlineArtwork {
         };
         let mut results = Vec::with_capacity(keys.len());
         for key in keys {
-            let outcome = self.one(profile, key, generation, &active);
+            let outcome = if cached_only {
+                self.cached_one(profile, key, generation, &active)
+            } else {
+                self.one(profile, key, generation, &active)
+            };
             results.push(outcome.response(key));
         }
         // Revoke the *whole* response if cancellation happened midway through
         // the batch; a cached or earlier-completed image must not slip through.
-        if !active() {
+        let pause = if active() {
+            self.current_pause()
+        } else {
             results = keys.iter().map(|k| Outcome::Disabled.response(k)).collect();
+            None
+        };
+        Ok(json!({"items":results,"pause":pause}))
+    }
+    fn cached_one(
+        &self,
+        profile: &str,
+        key: &ArtworkKey,
+        generation: u64,
+        active: &dyn Fn() -> bool,
+    ) -> Outcome {
+        if !active() {
+            return Outcome::Disabled;
         }
-        Ok(json!({"items": results}))
+        let Some((_, pair)) = Pair::from_key(key) else {
+            return Outcome::Missing;
+        };
+        let cache_key = CacheKey {
+            profile: profile.to_owned(),
+            pair,
+        };
+        let mut cache = match self.cache.lock() {
+            Ok(cache) => cache,
+            Err(_) => return Outcome::Deferred,
+        };
+        cache.purge();
+        if cache.generation(profile) != generation {
+            return Outcome::Disabled;
+        }
+        cache
+            .entries
+            .get(&cache_key)
+            .map(|entry| entry.value.clone())
+            .unwrap_or(Outcome::Deferred)
     }
     fn one(
         &self,
@@ -976,6 +1389,11 @@ impl OnlineArtwork {
             if let Some(entry) = cache.entries.get(&cache_key) {
                 return entry.value.clone();
             }
+        }
+        // Cached success and proven non-matches remain visible during a
+        // provider pause. New albums wait without being marked as failed.
+        if self.circuit.paused() {
+            return Outcome::Deferred;
         }
         let value = fetch_art(self.transport.as_ref(), &raw, &pair, active);
         if !active() {

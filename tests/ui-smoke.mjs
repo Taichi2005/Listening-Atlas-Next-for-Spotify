@@ -22,6 +22,7 @@ function installMock(initialEmpty) {
     switch(cmd){
       case 'profiles':return profileList;
       case 'online_artwork_enabled':return false;
+      case 'online_artwork_pause':case 'online_artwork_resume':return null;
       case 'cancel_online_artwork':return null;
       case 'create_profile':{const p={id:'fixture-new',name:payload.name};profileList=[...profileList,p];return p;}
       case 'pick_and_import':cancelled=false;statusCount=0;return 'fixture-job';
@@ -167,5 +168,6 @@ try {
   assert.deepEqual(external,[]);
   console.log('PASS: 8 views × 5 widths × 2 themes (80 checks), paging, media, period, link, local search, playlist, Wrapped, technical, marking, profile creation, import cancel/complete. No page errors or external requests.');
 } finally {await browser.close();}
+
 
 

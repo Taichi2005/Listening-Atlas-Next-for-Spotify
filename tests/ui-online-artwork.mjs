@@ -41,6 +41,7 @@ function mock(pictures){
     switch(cmd){
       case 'profiles':return profiles;
       case 'online_artwork_enabled':return enabled[id];
+      case 'online_artwork_pause':case 'online_artwork_resume':return null;
       case 'set_online_artwork':enabled[id]=value;return null;
       case 'cancel_online_artwork':return null;
       case 'artwork_lookup':return {items:keys.map(k=>{const data=manual[id][keyFor(k)]||manual[id][keyFor({album:k.album,artist:k.artist})];return {key:k,source:data?(manual[id][keyFor(k)]?'track':'album'):null,data:data||null};})};
@@ -51,7 +52,7 @@ function mock(pictures){
         if(keys.length>2||keys.some(k=>!k.artist||!k.album||k.track))throw new Error('Out-of-scope online request');
         // Deliberately return a late answer even if the caller cancelled.
         await new Promise(r=>setTimeout(r,window.__onlineDelay));
-        return {items:keys.map(k=>{
+        return {pause:null,items:keys.map(k=>{
           let status=k.album==='複数候補盤'?'ambiguous':k.album==='未発見盤'?'missing':k.album==='通信障害盤'&&!window.__recover?'error':'found';
           const malformed=k.album==='不正応答盤';
           return {key:{album:k.album,artist:k.artist},source:status==='found'?'online':null,
@@ -186,4 +187,5 @@ try{
   console.log('PASS online artwork: opt-in + revoke, no network without consent, page bound 8 + batch bound 2, dedup, progress/missing/ambiguous/error/unsafe URL rejection, manual override, source click, race cancel, profile isolation, keyboard, 7 modes × 5 widths × 2 themes. Zero external browser requests and page errors.');
   await ctx.close();
 }finally{await browser.close();}
+
 

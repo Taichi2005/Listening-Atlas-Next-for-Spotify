@@ -3,6 +3,7 @@ mod artwork;
 mod ingest;
 mod online_artwork;
 mod online_permissions;
+mod provider_state;
 mod storage;
 
 use serde::Serialize;
@@ -42,6 +43,7 @@ struct Atlas {
     jobs: Jobs,
     online: Arc<online_artwork::OnlineArtwork>,
     online_permissions: Arc<online_permissions::OnlinePermissions>,
+    provider_state: Arc<provider_state::ProviderState>,
 }
 const STATE_ERR: &str = "処理状態を取得できません。アプリを起動し直してください。";
 async fn blocking<T: Send + 'static>(
@@ -337,11 +339,24 @@ fn no_online_item(key: &artwork::ArtworkKey, status: &str) -> Value {
     serde_json::json!({"key":key,"source":null,"data":null,"mbid":null,"status":status})
 }
 
-#[tauri::command]
-async fn online_artwork_lookup(
+fn disabled_online(keys: &[artwork::ArtworkKey]) -> Value {
+    serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>(),"pause":null})
+}
+
+/// When the app cannot persist its global circuit, never perform a fresh
+/// network lookup. The caller must explicitly resume after the state is fixed.
+fn state_block(online: &online_artwork::OnlineArtwork) -> Result<(), String> {
+    if online.current_pause().is_none() {
+        online.restore_pause(&provider_state::marker())?;
+    }
+    Ok(())
+}
+
+async fn online_artwork_request(
     id: String,
     keys: Vec<artwork::ArtworkKey>,
     state: State<'_, Atlas>,
+    cache_only: bool,
 ) -> Result<Value, String> {
     if keys.len() > 8 || serde_json::to_vec(&keys).map_or(true, |v| v.len() > 25000) {
         return Err("オンライン画像の取得件数が多すぎます。".into());
@@ -349,34 +364,106 @@ async fn online_artwork_lookup(
     let root = state.root.clone();
     let permissions = state.online_permissions.clone();
     let online = state.online.clone();
-    blocking(move||{
-        let allowed=permissions.begin(&root,&id)?;
-        if !allowed.load(Ordering::Acquire){
-            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+    let provider = state.provider_state.clone();
+    blocking(move || {
+        let allowed = permissions.begin(&root, &id)?;
+        if !allowed.load(Ordering::Acquire) {
+            return Ok(disabled_online(&keys));
         }
-        let mut permitted=Vec::new();
-        let mut positions=Vec::new();
-        let mut output=keys.iter().map(|k|no_online_item(k,"missing")).collect::<Vec<_>>();
+        let mut permitted = Vec::new();
+        let mut positions = Vec::new();
+        let mut output = keys
+            .iter()
+            .map(|k| no_online_item(k, "missing"))
+            .collect::<Vec<_>>();
         {
-            let c=storage::connect(&storage::path(&root,&id)?,false)?;
-            for (index,key) in keys.iter().enumerate() {
-                if online_permissions::known_pair(&c,key)? {
-                    permitted.push(key.clone());positions.push(index);
+            let c = storage::connect(&storage::path(&root, &id)?, false)?;
+            for (index, key) in keys.iter().enumerate() {
+                if online_permissions::known_pair(&c, key)? {
+                    permitted.push(key.clone());
+                    positions.push(index);
                 }
             }
         }
-        if !allowed.load(Ordering::Acquire){
-            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+        if !allowed.load(Ordering::Acquire) {
+            return Ok(disabled_online(&keys));
         }
-        if permitted.is_empty(){return Ok(serde_json::json!({"items":output}))}
-        let result=online.lookup(&id,&permitted,&allowed)?;
-        if !allowed.load(Ordering::Acquire){
-            return Ok(serde_json::json!({"items":keys.iter().map(|k|no_online_item(k,"disabled")).collect::<Vec<_>>()}))
+        if permitted.is_empty() {
+            return Ok(serde_json::json!({"items":output,"pause":online.current_pause()}));
         }
-        let received=result["items"].as_array().ok_or("オンライン画像の応答を読み取れません。")?;
-        merge_online_items(&mut output,&positions,received)?;
-        Ok(serde_json::json!({"items":output}))
-    }).await
+        let response = if cache_only {
+            online.lookup_cached(&id, &permitted, &allowed)
+        } else {
+            // Lock the entire native request lifecycle. No overlap with a
+            // manual resume or another request can erase its crash marker.
+            let _guard = provider.lock()?;
+            if !allowed.load(Ordering::Acquire) {
+                return Ok(disabled_online(&keys));
+            }
+            if online.current_pause().is_none() {
+                if provider.save(Some(&provider_state::marker())).is_err() {
+                    state_block(&online)?;
+                }
+            }
+            let result = online.lookup(&id, &permitted, &allowed);
+            // Save independently of profile cancellation: a provider's global
+            // pause must survive even if a client left the page mid-response.
+            let current = online.current_pause();
+            if provider.save(current.as_ref()).is_err() {
+                state_block(&online)?;
+            }
+            result
+        }?;
+        if !allowed.load(Ordering::Acquire) {
+            return Ok(disabled_online(&keys));
+        }
+        let received = response["items"]
+            .as_array()
+            .ok_or("オンライン画像の応答を読み取れません。")?;
+        merge_online_items(&mut output, &positions, received)?;
+        // Read the shared circuit, not a stale HTTP response, in case a state
+        // persistence failure established a safe local pause.
+        Ok(serde_json::json!({"items":output,"pause":online.current_pause()}))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn online_artwork_lookup(
+    id: String,
+    keys: Vec<artwork::ArtworkKey>,
+    state: State<'_, Atlas>,
+) -> Result<Value, String> {
+    online_artwork_request(id, keys, state, false).await
+}
+
+#[tauri::command]
+async fn online_artwork_cached(
+    id: String,
+    keys: Vec<artwork::ArtworkKey>,
+    state: State<'_, Atlas>,
+) -> Result<Value, String> {
+    online_artwork_request(id, keys, state, true).await
+}
+
+#[tauri::command]
+fn online_artwork_pause(state: State<'_, Atlas>) -> Option<Value> {
+    state.online.current_pause()
+}
+
+#[tauri::command]
+async fn online_artwork_resume(state: State<'_, Atlas>) -> Result<Option<Value>, String> {
+    let online = state.online.clone();
+    let provider = state.provider_state.clone();
+    blocking(move || {
+        let _guard = provider.lock()?;
+        let pause = online.resume();
+        if provider.save(pause.as_ref()).is_err() {
+            state_block(&online)?
+        }
+        Ok(online.current_pause())
+    })
+    .await
 }
 
 fn merge_online_items(
@@ -460,12 +547,24 @@ pub fn run() {
                     return Err(Box::new(e));
                 }
             };
+            let online=Arc::new(online_artwork::OnlineArtwork::new());
+            let provider_state=Arc::new(provider_state::ProviderState::new(&root));
+            match provider_state.load(){
+                Ok(Some(saved)) => {
+                    if online.restore_pause(&saved).is_err(){
+                        state_block(&online).map_err(std::io::Error::other)?;
+                    }
+                }
+                Ok(None)=>{},
+                Err(_)=>state_block(&online).map_err(std::io::Error::other)?,
+            }
             app.manage(Atlas {
                 root,
                 _instance: instance,
                 jobs: Default::default(),
-                online: Arc::new(online_artwork::OnlineArtwork::new()),
+                online,
                 online_permissions: Default::default(),
+                provider_state,
             });
             Ok(())
         })
@@ -473,6 +572,9 @@ pub fn run() {
             online_artwork_enabled,
             set_online_artwork,
             online_artwork_lookup,
+            online_artwork_cached,
+            online_artwork_pause,
+            online_artwork_resume,
             cancel_online_artwork,
             open_artwork_source,
             artwork_lookup,

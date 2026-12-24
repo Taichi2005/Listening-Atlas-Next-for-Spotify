@@ -1,4 +1,4 @@
-import type { ArtworkKey, ArtworkItem, OnlineArtworkItem } from './bridge';
+import type { ArtworkKey, ArtworkItem, OnlineArtworkItem, OnlineArtworkPause } from './bridge';
 import type { Row } from './model';
 
 export type ArtworkMap = Record<string, ArtworkItem>;
@@ -61,10 +61,41 @@ export function statusLabel(item:OnlineArtworkItem|undefined,eligible:boolean,en
     case 'missing':return '画像未発見';
     case 'error':return '取得失敗';
     case 'disabled':return '取得停止';
+    case 'deferred':return '未照会（取得一時停止）';
     default:return busy?'画像を照合中':'画像未取得';
   }
 }
 export function onlineImage(item:OnlineArtworkItem|undefined):string|undefined{
   return item?.status==='found'&&item.source==='online'&&validMbid(item.mbid)?artworkData(item.data):undefined;
+}
+
+
+export function isArtworkPause(value:unknown):value is OnlineArtworkPause {
+  if(!value||typeof value!=='object')return false;
+  const p=value as Record<string,unknown>;
+  return ['musicbrainz','coverart'].includes(String(p.provider))
+    && ['rate_limited','unavailable','timeout','connection','http','state_error'].includes(String(p.kind))
+    && ['global','ip','user_agent','unknown'].includes(String(p.zone))
+    && typeof p.retryAt==='number'&&Number.isSafeInteger(p.retryAt)&&p.retryAt>0&&Number.isFinite(new Date(p.retryAt).getTime())
+    && (p.httpStatus===null||(typeof p.httpStatus==='number'&&Number.isInteger(p.httpStatus)&&p.httpStatus>=100&&p.httpStatus<=599));
+}
+export function pauseDescription(p:OnlineArtworkPause):string {
+  const provider=p.provider==='musicbrainz'?'MusicBrainz':'Cover Art Archive';
+  if(p.kind==='state_error')return '保存した取得状態を確認できないため一時停止しています。再試行で再開してください。';
+  const http=p.httpStatus===null?'':`（HTTP ${p.httpStatus}）`;
+  if(p.zone==='global'&&(p.kind==='rate_limited'||p.kind==='unavailable'))return `${provider} 全体の一時的な利用制限${http}により取得を中断しました。PCや個別の作品の問題ではありません。`;
+  if(p.kind==='rate_limited')return `${provider} が一時的にアクセスを制限しています${http}。未照会の作品はまだ判定されていません。`;
+  if(p.kind==='unavailable')return `${provider} が一時的に応答できません${http}。個別の作品の画像がないと確定したわけではありません。`;
+  if(p.kind==='timeout')return `${provider} の応答待ちが時間切れになりました。未照会の作品はまだ判定されていません。`;
+  if(p.kind==='connection')return `${provider} との接続を確立できませんでした。未照会の作品はまだ判定されていません。`;
+  return `${provider} の応答エラー${http}により取得を中断しました。未照会の作品はまだ判定されていません。`;
+}
+export function pauseTime(retryAt:number):string {
+  return new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(retryAt));
+}
+export function waitClock(ms:number):string {
+  const seconds=Math.max(0,Math.ceil(ms/1000));
+  const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+  return h?`${h}時間${m}分`:m?`${m}分${String(s).padStart(2,'0')}秒`:`${s}秒`;
 }
 

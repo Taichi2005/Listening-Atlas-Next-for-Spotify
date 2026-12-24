@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
+  import { profiles, createProfile, pickAndImport, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, onlineArtworkPause, onlineArtworkResume, onlineArtworkCached, type OnlineArtworkPause, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
   import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number, titleText } from './lib/model';
   import Icon from './lib/Icon.svelte';
   import Sidebar from './lib/Sidebar.svelte';
@@ -11,7 +11,7 @@
   import DiscoveryCards from './lib/DiscoveryCards.svelte';
   import ArtworkDialog from './lib/ArtworkDialog.svelte';
   import ArtworkNetworkSettings from './lib/ArtworkNetworkSettings.svelte';
-  import {rowArtworkKey,artworkToken,artworkData,onlineAlbumKey,onlineImage,onlineItemFor,type ArtworkMap,type OnlineArtworkMap} from './lib/artwork';
+  import {rowArtworkKey,artworkToken,artworkData,onlineAlbumKey,onlineImage,onlineItemFor,isArtworkPause,type ArtworkMap,type OnlineArtworkMap} from './lib/artwork';
 
   const pageSize = 40;
   let profileList = $state<Profile[]>([]);
@@ -60,6 +60,19 @@
   let onlineCount = $state(0);
   let onlineTotal = $state(0);
   let onlineFailures = $state(0);
+  let onlineFound = $state(0);
+  let onlineMissing = $state(0);
+  let onlineAmbiguous = $state(0);
+  let onlineDeferred = $state(0);
+  let networkPause = $state<OnlineArtworkPause|null>(null);
+  let pauseCheckError = $state('');
+  let widePaused = $state(false);
+  let resuming = $state(false);
+  let retryGranted:{id:string;version:number}|null=null;
+  let cacheOwner='';
+  const sessionImages = new Map<string,{item:OnlineArtworkItem;expiresAt:number}>();
+  const imageCacheTtl=30*60*1000;
+  const imageCacheLimit=32;
   let onlineRetry = $state(0);
   let prefOwner = $state('');
   let prefLoading = $state(true);
@@ -84,7 +97,7 @@
   let busyImport = $derived(picking||jobRunning);
   let canTrack = $derived(view==='history'||view==='library'||view==='wrapped'||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
   let onlinePage = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection!=='evaluation'));
-  let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage?8:pageSize);
+  let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage&&!widePaused?8:pageSize);
   let showArtwork = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection==='unverified'&&Boolean(result?.rows.some(rowArtworkKey))));
   let isCards = $derived(view==='discovery'&&['new','unlabelled','rediscovery'].includes(discoverySection));
   let hasChart = $derived(view==='overview'||(view==='technical'&&techSection==='series'));
@@ -197,7 +210,7 @@
   function clearOnlineView(){
     onlineRequest++;
     if(runningOwner){const owner=runningOwner;runningOwner='';void queueCancel(owner);}
-    onlineItems={};onlineBusy=false;onlineCount=0;onlineTotal=0;onlineFailures=0;
+    onlineItems={};onlineBusy=false;onlineCount=0;onlineTotal=0;onlineFailures=0;onlineFound=0;onlineMissing=0;onlineAmbiguous=0;onlineDeferred=0;
   }
   $effect(()=>{
     const id=profileId;
@@ -205,7 +218,7 @@
   });
   async function loadPreference(id:string){
     const seq=++prefRequest;
-    clearOnlineView();prefOwner='';onlineEnabled=false;prefError='';prefSaving=false;retryOff=false;
+    clearOnlineView();clearImageCache(id);prefOwner='';onlineEnabled=false;prefError='';prefSaving=false;retryOff=false;
     prefLoading=!!id;
     if(!id)return;
     try{
@@ -220,60 +233,195 @@
     if(!profileId||prefSaving||prefLoading)return;
     const id=profileId,seq=++prefRequest;
     prefError='';prefSaving=true;retryOff=false;
-    if(!enabled){onlineEnabled=false;clearOnlineView();offset=0;}
+    if(!enabled){onlineEnabled=false;clearOnlineView();clearImageCache(id);widePaused=false;offset=0;}
     try{
       await setOnlineArtwork(id,enabled);
       if(disposed||seq!==prefRequest||id!==profileId)return;
       prefOwner=id;onlineEnabled=enabled;offset=0;
     }catch{
       if(!disposed&&seq===prefRequest&&id===profileId){
-        onlineEnabled=false;clearOnlineView();
+        onlineEnabled=false;clearOnlineView();clearImageCache(id);widePaused=false;
         retryOff=!enabled;
         prefError=enabled?'オンライン設定を保存できませんでした。画像の通信は行いません。':'画像表示は停止しましたが、オフ設定の保存に失敗しました。再保存してください。';
       }
     }finally{if(!disposed&&seq===prefRequest&&id===profileId)prefSaving=false;}
   }
+  function clearImageCache(id:string){
+    sessionImages.clear();cacheOwner=id;retryGranted=null;
+  }
+  function rememberImage(item:OnlineArtworkItem,id:string){
+    if(cacheOwner!==id||item.status==='deferred'||item.status==='disabled')return;
+    const token=artworkToken(item.key);
+    sessionImages.delete(token);sessionImages.set(token,{item,expiresAt:Date.now()+imageCacheTtl});
+    while(sessionImages.size>imageCacheLimit){
+      const oldestError=[...sessionImages].find(([,entry])=>entry.item.status==='error')?.[0];
+      const oldest=oldestError??sessionImages.keys().next().value;
+      if(oldest===undefined)break;
+      sessionImages.delete(oldest);
+    }
+  }
+  function deferredItem(key:ArtworkKey):OnlineArtworkItem {
+    return {key,source:null,data:null,mbid:null,status:'deferred'};
+  }
+  function publishOnline(map:OnlineArtworkMap,total:number){
+    onlineItems=map;onlineTotal=total;
+    const values=Object.values(map);
+    const found=values.filter(i=>i.status==='found').length;
+    const missing=values.filter(i=>i.status==='missing').length;
+    const ambiguous=values.filter(i=>i.status==='ambiguous').length;
+    const failures=values.filter(i=>i.status==='error').length;
+    const deferred=values.filter(i=>i.status==='deferred'||i.status==='disabled').length;
+    onlineFound=found;onlineMissing=missing;onlineAmbiguous=ambiguous;onlineFailures=failures;onlineDeferred=deferred;
+    onlineCount=found+missing+ambiguous+failures;
+  }
+  function fillDeferred(keys:ArtworkKey[],map:OnlineArtworkMap,id:string){
+    for(const key of keys){
+      const token=artworkToken(key);
+      if(!map[token])map[token]=deferredItem(key);
+    }
+    publishOnline({...map},keys.length);
+  }
+  async function restoreCached(id:string,keys:ArtworkKey[],map:OnlineArtworkMap,seq:number){
+    const pending=keys.filter(key=>{
+      const status=map[artworkToken(key)]?.status;
+      return !status||status==='deferred'||status==='disabled';
+    });
+    try{
+      for(let i=0;i<pending.length;i+=8){
+        if(disposed||seq!==onlineRequest)return;
+        const batch=pending.slice(i,i+8);
+        // Dedicated Rust cache command: cannot initiate network requests even
+        // when a pause deadline elapses or a different scope resumes.
+        const response=await onlineArtworkCached(id,batch);
+        if(disposed||seq!==onlineRequest)return;
+        if(!Array.isArray(response.items)||response.items.length!==batch.length||(response.pause!==null&&!isArtworkPause(response.pause)))throw new Error('Invalid cache');
+        if(response.pause)networkPause=response.pause;
+        for(let n=0;n<batch.length;n++){
+          const key=batch[n],item=response.items[n];
+          if(item?.key&&artworkToken(item.key)===artworkToken(key)&&
+            ((item.status==='found'&&onlineImage(item))||item.status==='missing'||item.status==='ambiguous')){
+            map[artworkToken(key)]=item;rememberImage(item,id);
+          }
+        }
+        publishOnline({...map},keys.length);
+      }
+    }catch{
+      if(!disposed&&seq===onlineRequest&&!networkPause)
+        pauseCheckError='取得済み画像を確認できませんでした。オンライン照会は停止しています。';
+    }
+    if(!disposed&&seq===onlineRequest)fillDeferred(keys,map,id);
+  }
+  async function retryOnlineArtwork(){
+    if(!onlineEnabled||!onlinePage||onlineBusy||resuming||widePaused||!profileId)return;
+    if(networkPause&&Date.now()<networkPause.retryAt)return;
+    const id=profileId,seq=onlineRequest;
+    resuming=true;
+    try{
+      const current=await onlineArtworkResume();
+      if(disposed||id!==profileId||seq!==onlineRequest||!onlineEnabled)return;
+      if(current!==null){
+        if(!isArtworkPause(current))throw new Error('Invalid pause');
+        networkPause=current;return;
+      }
+      networkPause=null;pauseCheckError='';
+      retryGranted={id,version:onlineRetry+1};onlineRetry++;
+    }catch{
+      if(!disposed&&id===profileId&&seq===onlineRequest)
+        pauseCheckError='再試行の許可を確認できませんでした。オンライン照会は行いません。';
+    }finally{if(!disposed)resuming=false;}
+  }
+  function changeWide(value:boolean){
+    if(!onlineEnabled||!onlinePage)return;
+    clearOnlineView();retryGranted=null;widePaused=value;
+    if(value)offset=Math.floor(offset/pageSize)*pageSize;
+  }
   $effect(()=>{
-    const id=profileId,enabled=onlineEnabled&&prefOwner===id,ready=manualReady,owner=resultOwner,rows=result?.rows,version=onlineRetry;
+    const id=profileId,enabled=onlineEnabled&&prefOwner===id,ready=manualReady,owner=resultOwner,rows=result?.rows,version=onlineRetry,wide=widePaused;
     const keys=enabled&&ready&&owner===id&&result?.limit===displayLimit&&(showArtwork||isCards)&&rows
-      ? rows.slice(0,8).map(rowArtworkKey).filter((k):k is ArtworkKey=>Boolean(k))
+      ? rows.slice(0,displayLimit).map(rowArtworkKey).filter((k):k is ArtworkKey=>Boolean(k))
         .filter(k=>!artworkData(artworks[artworkToken(k)]?.data))
         .map(onlineAlbumKey).filter((k):k is ArtworkKey=>Boolean(k))
       : [];
-    void loadOnline(id,keys,version);
+    void loadOnline(id,keys,version,wide);
   });
-  async function loadOnline(id:string,keys:ArtworkKey[],_version:number){
+  async function loadOnline(id:string,keys:ArtworkKey[],version:number,wide:boolean){
     clearOnlineView();
     const seq=onlineRequest;
     if(!keys.length||!id)return;
-    const distinct=[...new Map(keys.map(k=>[artworkToken(k),k])).values()].slice(0,8);
-    onlineTotal=distinct.length;onlineBusy=true;
+    // All cached images belong to the current profile. The map is bounded and is
+    // discarded on profile changes, disabling online artwork and fresh import.
+    if(cacheOwner!==id)clearImageCache(id);
+    const explicit=retryGranted?.id===id&&retryGranted.version===version;
+    if(explicit)retryGranted=null;
+    const distinct=[...new Map(keys.map(k=>[artworkToken(k),k])).values()].slice(0,wide?pageSize:8);
+    const map:OnlineArtworkMap={};
+    for(const key of distinct){
+      const token=artworkToken(key),entry=sessionImages.get(token);
+      if(entry&&entry.expiresAt<=Date.now())sessionImages.delete(token);
+      const cached=entry&&entry.expiresAt>Date.now()?entry.item:undefined;
+      if(cached&&(cached.status==='found'||cached.status==='missing'||cached.status==='ambiguous'||(!explicit&&cached.status==='error')))map[token]=cached;
+    }
+    publishOnline({...map},distinct.length);
+    if(wide){await restoreCached(id,distinct,map,seq);return;}
+    if(distinct.every(k=>map[artworkToken(k)]))return;
+    onlineBusy=true;
     await (cancellations.get(id)??Promise.resolve());
     if(disposed||seq!==onlineRequest)return;
-    runningOwner=id;
     try{
-      for(let i=0;i<distinct.length;i+=2){
+      // Reading the pause state never sends an external request. An expired
+      // pause remains a gate until the user explicitly calls resume.
+      let current:OnlineArtworkPause|null;
+      try{
+        const reply=await onlineArtworkPause();
+        if(reply!==null&&!isArtworkPause(reply))throw new Error('Invalid pause');
+        current=reply;
+      }catch{
         if(disposed||seq!==onlineRequest)return;
-        const batch=distinct.slice(i,i+2);
-        let items:OnlineArtworkItem[];
+        pauseCheckError='取得の停止状態を確認できませんでした。未照会として停止しました。';
+        fillDeferred(distinct,map,id);return;
+      }
+      if(disposed||seq!==onlineRequest)return;
+      if(current)networkPause=current;
+      if(networkPause||pauseCheckError){await restoreCached(id,distinct,map,seq);return;}
+      const pending=distinct.filter(k=>!map[artworkToken(k)]);
+      runningOwner=id;
+      for(let i=0;i<pending.length;i+=2){
+        if(disposed||seq!==onlineRequest)return;
+        const batch=pending.slice(i,i+2);
+        let response:{items:OnlineArtworkItem[];pause:OnlineArtworkPause|null};
         try{
-          const response=await onlineArtworkLookup(id,batch);
-          if(!Array.isArray(response.items)||response.items.length!==batch.length)throw new Error('Invalid response');
-          items=response.items;
+          response=await onlineArtworkLookup(id,batch);
+          if(!Array.isArray(response.items)||response.items.length!==batch.length||(response.pause!==null&&!isArtworkPause(response.pause)))throw new Error('Invalid response');
         }catch{
-          items=batch.map(key=>({key,source:null,data:null,mbid:null,status:'error'}));
+          if(disposed||seq!==onlineRequest)return;
+          pauseCheckError='取得結果を確認できませんでした。未確認の作品を未照会として停止しました。';
+          fillDeferred(distinct,map,id);return;
         }
         if(disposed||seq!==onlineRequest)return;
-        const chunk:OnlineArtworkMap={};
+        let invalid=false;
         for(let n=0;n<batch.length;n++){
-          const item=items[n];
-          const match=['found','ambiguous','missing','error','disabled'].includes(item?.status)&&item?.key&&artworkToken(item.key)===artworkToken(batch[n]);
-          const valid=match&&(item.status!=='found'||Boolean(onlineImage(item)));
-          const safe:OnlineArtworkItem=valid?item:{key:batch[n],source:null,data:null,mbid:null,status:'error'};
-          chunk[artworkToken(batch[n])]=safe;
-          if(safe.status==='error')onlineFailures++;
+          const item=response.items[n],key=batch[n];
+          const match=['found','ambiguous','missing','error','disabled','deferred'].includes(item?.status)&&item?.key&&artworkToken(item.key)===artworkToken(key);
+          // A malformed "found" response is not rendered as a URL or counted
+          // as a successful image. The reported attempted response failed validation.
+          const safe:OnlineArtworkItem=match
+            ? item.status==='found'&&!onlineImage(item)?{key,source:null,data:null,mbid:null,status:'error'}:item
+            : deferredItem(key);
+          if(!match)invalid=true;
+          map[artworkToken(key)]=safe;rememberImage(safe,id);
         }
-        onlineItems={...onlineItems,...chunk};onlineCount+=batch.length;
+        publishOnline({...map},distinct.length);
+        if(response.pause){
+          networkPause=response.pause;
+          // No subsequent live batches. Restore only already cached results.
+          await restoreCached(id,distinct,map,seq);
+          return;
+        }
+        if(invalid||response.items.some(item=>item.status==='deferred'||item.status==='disabled')){
+          pauseCheckError='照合が中断されたため、残りは未照会として停止しました。';
+          fillDeferred(distinct,map,id);
+          return;
+        }
       }
     }finally{
       if(!disposed&&seq===onlineRequest){runningOwner='';onlineBusy=false;}
@@ -305,12 +453,12 @@
   }
   function navigate(next:View){
     if(next===view)return;
-    artRequest++;artworks={};manualReady=false;clearOnlineView();artDialog=null;
+    artRequest++;artworks={};manualReady=false;clearOnlineView();retryGranted=null;artDialog=null;
     view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
   }
   function changeProfile(id:string){
     if(busyImport)return;
-    artRequest++;artworks={};manualReady=false;clearOnlineView();resultOwner='';artDialog=null;
+    artRequest++;artworks={};manualReady=false;clearOnlineView();clearImageCache(id);widePaused=false;resultOwner='';artDialog=null;
     prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
     profileId=id;offset=0;search='';q='';listId=undefined;year='';wrappedYears=[];statusMessage='';
   }
@@ -356,7 +504,7 @@
       job=next;
       if(next.phase==='running'){pollTimer=setTimeout(()=>void poll(id),350);return;}
       jobId='';cancelling=false;
-      if(next.phase==='done'){statusMessage='取り込みが完了しました。集計を更新しました。';offset=0;refreshId++;}
+      if(next.phase==='done'){clearImageCache(profileId);statusMessage='取り込みが完了しました。集計を更新しました。';offset=0;refreshId++;}
       else if(next.phase==='cancelled'){statusMessage='取り込みを取り消しました。既存データは変更されていません。';refreshId++;}
       else statusMessage='取り込みに失敗しました。詳細を確認してから再試行してください。';
     }catch{
@@ -453,7 +601,7 @@
           {/each}
         </div>
       {:else}
-        <ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={prefError} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={()=>onlineRetry++}/>
+        <ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={prefError} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} found={onlineFound} missing={onlineMissing} ambiguous={onlineAmbiguous} deferred={onlineDeferred} pause={networkPause} checkError={pauseCheckError} wide={widePaused} {resuming} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={retryOnlineArtwork} onWide={changeWide}/>
         <section class="filter-panel" aria-label="表示条件">
           {#if temporal}
             <div class="filter-line">
@@ -518,6 +666,7 @@
     </main>
   </div>
 </div>
+
 
 
 

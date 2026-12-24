@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {version} from '../../package.json';
   import Icon from './Icon.svelte';
   import {views,type View} from './model';
   export let current: View;
@@ -23,8 +24,9 @@
   <div class="sidebar-footer">
     <div class="privacy-indicator"><span class="status-dot"></span> 端末内で分析</div>
     <span>オンライン画像は任意・自動再生なし</span>
-    <span class="version">ATLAS NEXT / 01</span>
+    <span class="version">ATLAS NEXT / v{version}</span>
   </div>
 </aside>
+
 
 

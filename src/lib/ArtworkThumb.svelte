@@ -19,7 +19,7 @@
   $: autoData=onlineImage(automatic);
   $: data=localData||autoData;
   $: title=titleText(row);
-  $: shortStatus=!onlineAlbumKey(key)?'対象外':automatic?.status==='ambiguous'?'照合保留':automatic?.status==='missing'?'未発見':automatic?.status==='error'?'取得失敗':automatic?.status==='disabled'?'停止':onlineBusy?'照合中':'未取得';
+  $: shortStatus=!onlineAlbumKey(key)?'対象外':automatic?.status==='ambiguous'?'照合保留':automatic?.status==='missing'?'未発見':automatic?.status==='error'?'取得失敗':automatic?.status==='disabled'?'停止':automatic?.status==='deferred'?'未照会':onlineBusy?'照合中':'未取得';
   $: description=localData?sourceLabel(item?.source):autoData?'オンライン代表ジャケット':statusLabel(automatic,Boolean(onlineAlbumKey(key)),onlineEnabled,onlineBusy);
 </script>
 <div class="art-thumb-wrap" class:online={onlineEnabled}>
@@ -35,4 +35,5 @@
   {#if onlineEnabled}<span class="art-state" title="識別情報なし">対象外</span>{/if}
 {/if}
 </div>
+
 

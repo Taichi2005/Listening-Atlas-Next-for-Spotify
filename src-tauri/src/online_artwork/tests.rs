@@ -558,9 +558,417 @@ fn cancellation_during_fetch_discards_entire_response_and_cache() {
 #[test]
 fn global_musicbrainz_spacing_without_network() {
     let yes = || true;
-    before_request(true, &yes).unwrap();
+    let circuit = ProviderCircuit::default();
+    circuit.before_request(Provider::MusicBrainz, &yes).unwrap();
     let start = Instant::now();
-    before_request(true, &yes).unwrap();
+    circuit.before_request(Provider::MusicBrainz, &yes).unwrap();
     assert!(start.elapsed() >= Duration::from_secs(1));
-    assert_eq!(before_request(true, &|| false), Err(Outcome::Disabled));
+    assert_eq!(
+        circuit.before_request(Provider::MusicBrainz, &|| false),
+        Err(Outcome::Disabled)
+    );
+}
+
+/// A fully synthetic provider; simulate the real header-based circuit
+/// transitions without opening network connections or sending music metadata.
+struct CircuitMock {
+    circuit: Arc<ProviderCircuit>,
+    calls: Arc<AtomicUsize>,
+    mode: Arc<AtomicUsize>,
+}
+impl Transport for CircuitMock {
+    fn fetch(&self, request: Request<'_>, active: &dyn Fn() -> bool) -> Result<Vec<u8>, Outcome> {
+        if !active() {
+            return Err(Outcome::Disabled);
+        }
+        if self.circuit.paused() {
+            return Err(Outcome::Deferred);
+        }
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        match request {
+            Request::MusicBrainz(p) => {
+                match self.mode.load(Ordering::SeqCst) {
+                    1 => {
+                        let mut h = header::HeaderMap::new();
+                        h.insert(header::RETRY_AFTER, header::HeaderValue::from_static("1"));
+                        h.insert(
+                            "x-ratelimit-zone",
+                            header::HeaderValue::from_static("global"),
+                        );
+                        h.insert(
+                            "x-ratelimit-who",
+                            header::HeaderValue::from_static("do-not-expose"),
+                        );
+                        assert!(self.circuit.http_failure(Provider::MusicBrainz, 503, &h));
+                        return Err(Outcome::Error);
+                    }
+                    2 => {
+                        let mut h = header::HeaderMap::new();
+                        h.insert(header::RETRY_AFTER, header::HeaderValue::from_static("120"));
+                        h.insert("x-ratelimit-zone", header::HeaderValue::from_static("ip"));
+                        assert!(self.circuit.http_failure(Provider::MusicBrainz, 429, &h));
+                        return Err(Outcome::Error);
+                    }
+                    3 => {
+                        self.circuit.transport_failure(Provider::MusicBrainz, true);
+                        return Err(Outcome::Error);
+                    }
+                    4 => {
+                        self.circuit.transport_failure(Provider::MusicBrainz, false);
+                        return Err(Outcome::Error);
+                    }
+                    _ => {}
+                }
+                Ok(search(vec![row(GROUP, &p.artist, &p.album)], 1))
+            }
+            Request::GroupArt(id) => {
+                assert_eq!(id, GROUP);
+                if self.mode.load(Ordering::SeqCst) == 5 {
+                    assert!(self.circuit.http_failure(
+                        Provider::CoverArt,
+                        503,
+                        &header::HeaderMap::new()
+                    ));
+                    return Err(Outcome::Error);
+                }
+                Ok(cover())
+            }
+            Request::Thumbnail(r) => {
+                assert_eq!(r.release, RELEASE);
+                assert_eq!(r.image, ART_ID);
+                Ok(sample_png())
+            }
+            Request::ReleaseGroupProof(_) => panic!("proof stays inside HTTP transport"),
+        }
+    }
+}
+fn circuit_state(
+    mode: usize,
+) -> (
+    OnlineArtwork,
+    Arc<ProviderCircuit>,
+    Arc<AtomicUsize>,
+    Arc<AtomicUsize>,
+) {
+    let circuit = Arc::new(ProviderCircuit::default());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mode = Arc::new(AtomicUsize::new(mode));
+    let mock = CircuitMock {
+        circuit: circuit.clone(),
+        calls: calls.clone(),
+        mode: mode.clone(),
+    };
+    (
+        OnlineArtwork::with_circuit(Box::new(mock), circuit.clone()),
+        circuit,
+        calls,
+        mode,
+    )
+}
+fn distinct_key(i: usize) -> ArtworkKey {
+    let mut k = key();
+    k.album = Some(format!("Imaginary Album {i}"));
+    k
+}
+fn expire(circuit: &ProviderCircuit) {
+    let mut state = circuit.state.lock().unwrap();
+    for pause in state.pauses.iter_mut().flatten() {
+        pause.until = Some(Instant::now() - Duration::from_millis(1));
+        pause.retry_at = chrono::Utc::now().timestamp_millis() - 1;
+    }
+}
+#[test]
+fn global_503_one_attempt_then_deferred_and_sticky_resume() {
+    let (state, circuit, calls, mode) = circuit_state(1);
+    let allowed = AtomicBool::new(true);
+    let keys: Vec<_> = (0..9).map(distinct_key).collect();
+    let now = chrono::Utc::now().timestamp_millis();
+    let value = lookup(&state, "A", &keys, &allowed);
+    let items = value["items"].as_array().unwrap();
+    assert_eq!(items[0]["status"], "error");
+    assert!(items[1..].iter().all(|item| item["status"] == "deferred"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(value["pause"]["provider"], "musicbrainz");
+    assert_eq!(value["pause"]["kind"], "rate_limited");
+    assert_eq!(value["pause"]["httpStatus"], 503);
+    assert_eq!(value["pause"]["zone"], "global");
+    assert!(value["pause"]["retryAt"].as_i64().unwrap() >= now + MIN_PAUSE_SECONDS as i64 * 1000);
+    assert!(!value["pause"].to_string().contains("do-not-expose"));
+    assert_eq!(state.current_pause().unwrap(), value["pause"]);
+    assert!(state.cache.lock().unwrap().entries.is_empty());
+    assert_eq!(
+        lookup(&state, "B", &keys, &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(state.resume().unwrap(), value["pause"]);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    expire(&circuit);
+    assert!(
+        state.current_pause().is_some(),
+        "deadline passing is not consent to retry"
+    );
+    assert_eq!(
+        lookup(&state, "A", &keys, &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(state.resume().is_none());
+    mode.store(0, Ordering::SeqCst);
+    let value = lookup(&state, "A", &[keys[0].clone()], &allowed);
+    assert_eq!(value["items"][0]["status"], "found");
+    assert!(value["pause"].is_null());
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+}
+#[test]
+fn cached_success_preserved_while_global_pause_is_shared() {
+    let (state, _circuit, calls, mode) = circuit_state(0);
+    let allowed = AtomicBool::new(true);
+    let first = key();
+    let second = distinct_key(1);
+    let cached = lookup(&state, "A", &[first.clone()], &allowed)["items"][0].clone();
+    assert_eq!(cached["status"], "found");
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    mode.store(1, Ordering::SeqCst);
+    let failure = lookup(&state, "A", &[second.clone()], &allowed);
+    assert_eq!(failure["items"][0]["status"], "error");
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    let result = lookup(&state, "A", &[first.clone(), second.clone()], &allowed);
+    assert_eq!(result["items"][0], cached);
+    assert_eq!(result["items"][1]["status"], "deferred");
+    assert_eq!(
+        lookup(&state, "B", &[first.clone()], &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    // Consent withdrawal destroys this profile's cached image, not the
+    // provider outage state shared by other profiles.
+    allowed.store(false, Ordering::Release);
+    state.clear_profile("A");
+    let disabled = lookup(&state, "A", &[first.clone()], &allowed);
+    assert_eq!(disabled["items"][0]["status"], "disabled");
+    assert!(disabled["pause"].is_null());
+    assert!(state.current_pause().is_some());
+    allowed.store(true, Ordering::Release);
+    assert_eq!(
+        lookup(&state, "A", &[first], &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 4);
+}
+#[test]
+fn http_429_and_transport_timeout_connection_pauses() {
+    let allowed = AtomicBool::new(true);
+    for (mode, kind, status, provider, zone, attempts, min_seconds) in [
+        (2, "rate_limited", Some(429), "musicbrainz", "ip", 1, 120),
+        (3, "timeout", None, "musicbrainz", "unknown", 1, 60),
+        (4, "connection", None, "musicbrainz", "unknown", 1, 60),
+        (5, "unavailable", Some(503), "coverart", "unknown", 2, 60),
+    ] {
+        let (state, _circuit, calls, _mode) = circuit_state(mode);
+        let now = chrono::Utc::now().timestamp_millis();
+        let result = lookup(&state, "Synthetic", &[key(), distinct_key(3)], &allowed);
+        assert_eq!(result["items"][0]["status"], "error");
+        assert_eq!(result["items"][1]["status"], "deferred");
+        assert_eq!(result["pause"]["kind"], kind);
+        assert_eq!(result["pause"]["httpStatus"], json!(status));
+        assert_eq!(result["pause"]["provider"], provider);
+        assert_eq!(result["pause"]["zone"], zone);
+        assert!(result["pause"]["retryAt"].as_i64().unwrap() >= now + min_seconds * 1000);
+        assert_eq!(calls.load(Ordering::SeqCst), attempts);
+        assert!(state.resume().is_some());
+        assert!(state.cache.lock().unwrap().entries.is_empty());
+    }
+}
+#[test]
+fn retry_after_not_truncated_and_sanitized_zones() {
+    let circuit = ProviderCircuit::default();
+    let mut headers = header::HeaderMap::new();
+    headers.insert(
+        header::RETRY_AFTER,
+        header::HeaderValue::from_static("172800"),
+    );
+    headers.insert(
+        "x-ratelimit-zone",
+        header::HeaderValue::from_static("user-agent"),
+    );
+    assert_eq!(retry_seconds(&headers), 172800);
+    let t = (chrono::Utc::now() + chrono::Duration::seconds(190)).to_rfc2822();
+    headers.insert(
+        header::RETRY_AFTER,
+        header::HeaderValue::from_str(&t).unwrap(),
+    );
+    assert!(retry_seconds(&headers) >= 189);
+    assert!(!circuit.http_failure(Provider::MusicBrainz, 404, &headers));
+    assert!(circuit.current_pause().is_none());
+    assert!(circuit.http_failure(Provider::MusicBrainz, 501, &headers));
+    assert_eq!(circuit.current_pause().unwrap()["kind"], "http");
+    assert_eq!(circuit.current_pause().unwrap()["zone"], "user_agent");
+    assert_eq!(circuit.current_pause().unwrap()["httpStatus"], 501);
+    let old = circuit.current_pause().unwrap()["retryAt"]
+        .as_i64()
+        .unwrap();
+    // A later shorter limit cannot shorten an active provider cooldown.
+    headers.insert(header::RETRY_AFTER, header::HeaderValue::from_static("1"));
+    assert!(circuit.http_failure(Provider::MusicBrainz, 429, &headers));
+    assert!(
+        circuit.current_pause().unwrap()["retryAt"]
+            .as_i64()
+            .unwrap()
+            >= old
+    );
+}
+#[test]
+fn concurrent_profiles_share_one_actual_provider_failure() {
+    let (state, _circuit, calls, _mode) = circuit_state(1);
+    let state = Arc::new(state);
+    let barrier = Arc::new(Barrier::new(5));
+    let threads: Vec<_> = (0..4)
+        .map(|i| {
+            let state = state.clone();
+            let barrier = barrier.clone();
+            thread::spawn(move || {
+                barrier.wait();
+                lookup(
+                    &state,
+                    &format!("synthetic-{i}"),
+                    &[distinct_key(i)],
+                    &AtomicBool::new(true),
+                )["items"][0]["status"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+        })
+        .collect();
+    barrier.wait();
+    let statuses: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+    assert_eq!(statuses.iter().filter(|v| v.as_str() == "error").count(), 1);
+    assert_eq!(
+        statuses.iter().filter(|v| v.as_str() == "deferred").count(),
+        3
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+#[test]
+fn timed_out_response_body_opens_provider_pause() {
+    struct TimedOutRead;
+    impl Read for TimedOutRead {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "synthetic",
+            ))
+        }
+    }
+    let circuit = ProviderCircuit::default();
+    let result = read_bounded_with_io(TimedOutRead, 1024, &|| true, &|err| {
+        circuit.transport_failure(Provider::CoverArt, io_timed_out(err))
+    });
+    assert_eq!(result, Err(Outcome::Error));
+    let pause = circuit.current_pause().unwrap();
+    assert_eq!(pause["provider"], "coverart");
+    assert_eq!(pause["kind"], "timeout");
+    assert!(pause["httpStatus"].is_null());
+}
+
+#[test]
+fn restored_pause_is_sticky_and_rejects_untrusted_fields() {
+    let (state, _circuit, calls, _mode) = circuit_state(0);
+    let allowed = AtomicBool::new(true);
+    let prior = json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"global",
+        "retryAt":chrono::Utc::now().timestamp_millis()-1000});
+    state.restore_pause(&prior).unwrap();
+    assert_eq!(state.current_pause().unwrap(), prior);
+    assert_eq!(
+        lookup(&state, "Synthetic", &[key()], &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    for bad in [
+        json!(null),
+        json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"global","retryAt":1,"url":"https://synthetic.invalid"}),
+        json!({"provider":"unknown","kind":"rate_limited","httpStatus":503,"zone":"global","retryAt":1}),
+        json!({"provider":"musicbrainz","kind":"connection","httpStatus":503,"zone":"unknown","retryAt":1}),
+        json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"synthetic@email.invalid","retryAt":1}),
+        json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"global","retryAt":-1}),
+        json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"global","retryAt":2.5}),
+        json!({"provider":"musicbrainz","kind":"rate_limited","httpStatus":503,"zone":"global","retryAt":8_640_000_000_000_001_i64}),
+        json!({"provider":"musicbrainz","kind":"rate_limited","zone":"global","retryAt":1}),
+    ] {
+        assert!(state.restore_pause(&bad).is_err());
+        assert_eq!(state.current_pause().unwrap(), prior);
+    }
+    assert!(state.resume().is_none());
+    assert_eq!(
+        lookup(&state, "Synthetic", &[key()], &allowed)["items"][0]["status"],
+        "found"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+}
+#[test]
+fn future_restore_cannot_be_resumed_or_shortened_early() {
+    let (state, _circuit, calls, _mode) = circuit_state(0);
+    let allowed = AtomicBool::new(true);
+    let now = chrono::Utc::now().timestamp_millis();
+    let later = json!({"provider":"coverart","kind":"unavailable","httpStatus":503,"zone":"unknown","retryAt":now+300_000});
+    state.restore_pause(&later).unwrap();
+    let earlier = json!({"provider":"coverart","kind":"connection","httpStatus":null,"zone":"unknown","retryAt":now+60_000});
+    state.restore_pause(&earlier).unwrap();
+    assert_eq!(state.current_pause().unwrap(), later);
+    assert_eq!(state.resume().unwrap(), later);
+    assert_eq!(
+        lookup(&state, "Synthetic", &[key()], &allowed)["items"][0]["status"],
+        "deferred"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn state_error_marker_and_cache_only_read_are_safe() {
+    let (state, _circuit, calls, _mode) = circuit_state(0);
+    let allowed = AtomicBool::new(true);
+    let result = state
+        .lookup_cached("Synthetic", &[key(), distinct_key(2)], &allowed)
+        .unwrap();
+    assert_eq!(result["items"][0]["status"], "deferred");
+    assert_eq!(result["items"][1]["status"], "deferred");
+    assert!(result["pause"].is_null());
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let found = lookup(&state, "Synthetic", &[key()], &allowed)["items"][0].clone();
+    assert_eq!(found["status"], "found");
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    let marker = json!({"provider":"musicbrainz","kind":"state_error","httpStatus":null,"zone":"unknown",
+        "retryAt":chrono::Utc::now().timestamp_millis()-1});
+    state.restore_pause(&marker).unwrap();
+    let bad = json!({"provider":"musicbrainz","kind":"state_error","httpStatus":503,"zone":"unknown","retryAt":1});
+    assert!(state.restore_pause(&bad).is_err());
+    let paused = state
+        .lookup_cached("Synthetic", &[key(), distinct_key(2)], &allowed)
+        .unwrap();
+    assert_eq!(paused["items"][0], found);
+    assert_eq!(paused["items"][1]["status"], "deferred");
+    assert_eq!(paused["pause"], marker);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    state.clear_profile("Synthetic");
+    let cleared = state
+        .lookup_cached("Synthetic", &[key()], &allowed)
+        .unwrap();
+    assert_eq!(cleared["items"][0]["status"], "deferred");
+    allowed.store(false, Ordering::SeqCst);
+    let disabled = state
+        .lookup_cached("Synthetic", &[key()], &allowed)
+        .unwrap();
+    assert_eq!(disabled["items"][0]["status"], "disabled");
+    assert!(disabled["pause"].is_null());
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+}
+#[test]
+fn cache_only_does_not_wait_for_fetch_gate() {
+    let (state, _circuit, calls, _mode) = circuit_state(0);
+    let _busy = state.gate.lock().unwrap();
+    let result = state
+        .lookup_cached("Synthetic", &[key()], &AtomicBool::new(true))
+        .unwrap();
+    assert_eq!(result["items"][0]["status"], "deferred");
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
 }

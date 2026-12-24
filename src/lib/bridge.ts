@@ -18,9 +18,20 @@ export interface ArtworkItem { key:ArtworkKey; source:'track'|'album'|null; data
 export const artworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:ArtworkItem[]}>('artwork_lookup',{id,keys});
 export const pickArtwork = (id:string,key:ArtworkKey) => invoke<Omit<ArtworkItem,'key'>|null>('pick_artwork',{id,key});
 export const removeArtwork = (id:string,key:ArtworkKey) => invoke<void>('remove_artwork',{id,key});
-export interface OnlineArtworkItem { key:ArtworkKey; source:'online'|null; data:string|null; mbid:string|null; status:'found'|'ambiguous'|'missing'|'error'|'disabled' }
+export interface OnlineArtworkPause {
+  provider:'musicbrainz'|'coverart';
+  kind:'rate_limited'|'unavailable'|'timeout'|'connection'|'http'|'state_error';
+  httpStatus:number|null;
+  zone:'global'|'ip'|'user_agent'|'unknown';
+  retryAt:number;
+}
+export interface OnlineArtworkItem { key:ArtworkKey; source:'online'|null; data:string|null; mbid:string|null; status:'found'|'ambiguous'|'missing'|'error'|'disabled'|'deferred' }
 export const onlineArtworkEnabled = (id:string) => invoke<boolean>('online_artwork_enabled',{id});
 export const setOnlineArtwork = (id:string,enabled:boolean) => invoke<void>('set_online_artwork',{id,enabled});
-export const onlineArtworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:OnlineArtworkItem[]}>('online_artwork_lookup',{id,keys});
+export const onlineArtworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:OnlineArtworkItem[];pause:OnlineArtworkPause|null}>('online_artwork_lookup',{id,keys});
 export const cancelOnlineArtwork = (id:string) => invoke<void>('cancel_online_artwork',{id});
 export const openArtworkSource = (mbid:string) => invoke<void>('open_artwork_source',{mbid});
+export const onlineArtworkPause = () => invoke<OnlineArtworkPause|null>('online_artwork_pause');
+export const onlineArtworkResume = () => invoke<OnlineArtworkPause|null>('online_artwork_resume');
+
+export const onlineArtworkCached = (id:string,keys:ArtworkKey[]) => invoke<{items:OnlineArtworkItem[];pause:OnlineArtworkPause|null}>('online_artwork_cached',{id,keys});
