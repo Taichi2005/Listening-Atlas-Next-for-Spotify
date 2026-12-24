@@ -1,6 +1,6 @@
 """Package only named deliverables for the native OS; never collect a workspace tree."""
 from pathlib import Path
-import hashlib, io, json, os, platform, subprocess, sys, tarfile, zipfile
+import hashlib, io, json, os, platform, subprocess, sys, tarfile, tempfile, zipfile
 from notices import ROOT
 
 version=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
@@ -28,7 +28,13 @@ elif system=='Darwin':
 else:
     matches=list((release/'bundle'/'deb').glob('*.deb'))
     if len(matches)!=1: raise SystemExit('Expected one built .deb')
-    payload=[(matches[0],matches[0].name)]
+    # No asset:// audio/video path is used by Atlas; discard only Tauri's
+    # prebuilt media plugin after verifying every remaining Debian member.
+    from linux_deb import rebuild_without_media
+    cleaned=tempfile.TemporaryDirectory(prefix='atlas-clean-deb-')
+    deb=Path(cleaned.name)/matches[0].name
+    rebuild_without_media(matches[0],deb,version)
+    payload=[(deb,deb.name)]
 # Fail closed if a developer's build path leaked through rustc, native linking, or bundle metadata.
 # This runs before archiving, including CI-produced bundles, and prints only the relative asset name.
 private_paths={

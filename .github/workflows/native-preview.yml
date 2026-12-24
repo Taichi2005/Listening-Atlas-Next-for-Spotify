@@ -29,7 +29,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libgtk-3-dev build-essential libdbus-1-dev
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libgtk-3-dev build-essential libdbus-1-dev xvfb xauth dbus-x11
       - name: Locked frontend
         run: |
           npm install -g pnpm@11.25.0 --registry=https://registry.npmjs.org
@@ -47,10 +47,16 @@ jobs:
       - name: Build Debian package
         if: runner.os == 'Linux'
         run: node scripts/native-build.mjs deb
+      - name: Validate the Linux package reducer with synthetic fixtures
+        if: runner.os == 'Linux'
+        run: python scripts/test_linux_deb.py
       - name: Collect notices and package only explicit outputs
         run: |
           cargo fetch --manifest-path src-tauri/Cargo.toml --locked
           python scripts/package_preview.py
+      - name: Anonymous media-free Linux launch smoke
+        if: runner.os == 'Linux'
+        run: python scripts/linux_smoke.py
       - name: Upload ZIP and checksum only (not a release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
