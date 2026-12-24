@@ -1,4 +1,5 @@
 mod analysis;
+mod data_messages;
 mod artwork;
 mod ingest;
 mod online_artwork;
@@ -26,10 +27,36 @@ struct Job {
     done: u64,
     total: u64,
     label: String,
+    #[serde(rename = "labelKey")]
+    label_key: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    #[serde(rename = "errorKey", skip_serializing_if = "Option::is_none")]
+    error_key: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     result: Option<Value>,
+}
+impl Job {
+    fn localize_label(&mut self, label: &str) {
+        if let Some(key) = data_messages::known_progress(label) {
+            self.label = label.into();
+            self.label_key = key;
+        } else {
+            self.label = "処理しています…".into();
+            self.label_key = "data.job.working";
+        }
+    }
+    fn localize_error(&mut self, error: String) {
+        if let Some(key) = data_messages::key(&error) {
+            self.error = Some(error);
+            self.error_key = Some(key);
+        } else {
+            // A future/unexpected error must never leak a raw exception or
+            // a private path into the progress response.
+            self.error = Some("処理を完了できませんでした。".into());
+            self.error_key = Some("data.error.generic");
+        }
+    }
 }
 struct Entry {
     profile: String,
@@ -116,17 +143,17 @@ fn cancel_job(job: String, state: State<'_, Atlas>) -> Result<(), String> {
         .ok_or("ジョブが見つかりません。")?;
     if e.info.phase == "running" {
         e.cancel.store(true, Ordering::Release);
-        e.info.label = "キャンセルしています…".into()
+        e.info.localize_label("キャンセルしています…")
     }
     Ok(())
 }
 #[tauri::command]
-async fn pick_and_import(id: String, state: State<'_, Atlas>) -> Result<Option<String>, String> {
+async fn pick_and_import(id: String, locale: Option<String>, state: State<'_, Atlas>) -> Result<Option<String>, String> {
     let root = state.root.clone();
     let profile = id.clone();
     let db = blocking(move || storage::path(&root, &profile)).await?;
     let chosen = rfd::AsyncFileDialog::new()
-        .set_title("SpotifyのエクスポートZIPを選択（最大3個）")
+        .set_title(data_messages::dialog_title(locale.as_deref(), "data.dialog.import"))
         .add_filter("ZIP", &["zip"])
         .pick_files()
         .await;
@@ -163,21 +190,24 @@ enum ImportKind {
 #[tauri::command]
 async fn pick_and_refresh_wrapped(
     id: String,
+    locale: Option<String>,
     state: State<'_, Atlas>,
 ) -> Result<Option<String>, String> {
-    pick_refresh(id, &state, ImportKind::Wrapped).await
+    pick_refresh(id, &state, ImportKind::Wrapped, locale.as_deref()).await
 }
 #[tauri::command]
 async fn pick_and_refresh_technical(
     id: String,
+    locale: Option<String>,
     state: State<'_, Atlas>,
 ) -> Result<Option<String>, String> {
-    pick_refresh(id, &state, ImportKind::Technical).await
+    pick_refresh(id, &state, ImportKind::Technical, locale.as_deref()).await
 }
 async fn pick_refresh(
     id: String,
     state: &Atlas,
     kind: ImportKind,
+    locale: Option<&str>,
 ) -> Result<Option<String>, String> {
     let root = state.root.clone();
     let profile = id.clone();
@@ -185,11 +215,11 @@ async fn pick_refresh(
     let dialog = rfd::AsyncFileDialog::new();
     let dialog = match kind {
         ImportKind::Wrapped => dialog
-            .set_title("公式Wrappedを更新するAccount ZIPまたはWrappedYYYY.jsonを選択")
-            .add_filter("Account ZIP / Wrapped JSON", &["zip", "json"]),
+            .set_title(data_messages::dialog_title(locale, "data.dialog.wrapped"))
+            .add_filter(data_messages::dialog_title(locale, "data.dialog.filterWrapped"), &["zip", "json"]),
         ImportKind::Technical => dialog
-            .set_title("以前取り込んだ同じTechnical ZIPを選択")
-            .add_filter("Technical ZIP", &["zip"]),
+            .set_title(data_messages::dialog_title(locale, "data.dialog.technical"))
+            .add_filter(data_messages::dialog_title(locale, "data.dialog.filterTechnical"), &["zip"]),
         ImportKind::Full => return Err("取込方法が不正です。".into()),
     };
     let Some(f) = dialog.pick_file().await else {
@@ -289,7 +319,9 @@ fn start_import_job(
                 done: 0,
                 total: 0,
                 label: "ZIPを確認しています…".into(),
+                label_key: "data.job.checkingZip",
                 error: None,
+                error_key: None,
                 result: None,
             },
         });
@@ -302,7 +334,7 @@ fn start_import_job(
                     e.info.done = done;
                     e.info.total = total;
                     if !flag.load(Ordering::Relaxed) {
-                        e.info.label = label.chars().take(160).collect()
+                        e.info.localize_label(label)
                     }
                 }
             }
@@ -330,17 +362,17 @@ fn start_import_job(
                 match result {
                     Ok(value) => {
                         e.info.phase = "done".into();
-                        e.info.label = "取込が完了しました".into();
+                        e.info.localize_label("取込が完了しました");
                         e.info.result = Some(value)
                     }
                     Err(_) if flag.load(Ordering::Acquire) => {
                         e.info.phase = "cancelled".into();
-                        e.info.label = "取込をキャンセルしました".into()
+                        e.info.localize_label("取込をキャンセルしました")
                     }
                     Err(error) => {
                         e.info.phase = "error".into();
-                        e.info.label = "取込できませんでした".into();
-                        e.info.error = Some(error)
+                        e.info.localize_label("取込できませんでした");
+                        e.info.localize_error(error)
                     }
                 }
             }
@@ -419,13 +451,14 @@ async fn artwork_lookup(
 async fn pick_artwork(
     id: String,
     key: artwork::ArtworkKey,
+    locale: Option<String>,
     state: State<'_, Atlas>,
 ) -> Result<Option<Value>, String> {
     let root = state.root.clone();
     let db = blocking(move || storage::path(&root, &id)).await?;
     let selected = rfd::AsyncFileDialog::new()
-        .set_title("ローカルのジャケット画像を選択")
-        .add_filter("画像（PNG / JPEG / WebP）", &["png", "jpeg", "jpg", "webp"])
+        .set_title(data_messages::dialog_title(locale.as_deref(), "data.dialog.artwork"))
+        .add_filter(data_messages::dialog_title(locale.as_deref(), "data.dialog.filterArtwork"), &["png", "jpeg", "jpg", "webp"])
         .pick_file()
         .await;
     let Some(selected) = selected else {
@@ -697,7 +730,7 @@ pub fn run() {
             let instance = match instance_guard(&root) {
                 Ok(file) => file,
                 Err(e) => {
-                    rfd::MessageDialog::new().set_title("Listening Atlas Next").set_description("同じ保存先で起動中のListening Atlas Nextを閉じてから、もう一度起動してください。保存先の書き込み権限も確認してください。").set_level(rfd::MessageLevel::Warning).show();
+                    rfd::MessageDialog::new().set_title("Listening Atlas Next").set_description(data_messages::STARTUP_WARNING).set_level(rfd::MessageLevel::Warning).show();
                     return Err(Box::new(e));
                 }
             };

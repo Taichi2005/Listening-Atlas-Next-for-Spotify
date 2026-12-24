@@ -1,3 +1,4 @@
+import {t,currentLocale} from "./i18n";
 import type { ArtworkKey, ArtworkItem, OnlineArtworkItem, OnlineArtworkPause } from './bridge';
 import type { Row } from './model';
 
@@ -32,12 +33,12 @@ export function artworkData(data: unknown):string|undefined {
 }
 export function scopeKeys(key:ArtworkKey):{scope:'track'|'album';key:ArtworkKey;label:string}[]{
   const scopes:{scope:'track'|'album';key:ArtworkKey;label:string}[]=[];
-  if(key.track)scopes.push({scope:'track',key:{track:key.track},label:'曲個別'});
-  if(key.album&&(key.artist||albumPattern.test(key.album)))scopes.push({scope:'album',key:{album:key.album,...(key.artist?{artist:key.artist}:{})},label:!key.artist&&albumPattern.test(key.album)?'アルバム固有':'同じ名義・盤名で共有'});
+  if(key.track)scopes.push({scope:'track',key:{track:key.track},label:t("ui.artwork.001")});
+  if(key.album&&(key.artist||albumPattern.test(key.album)))scopes.push({scope:'album',key:{album:key.album,...(key.artist?{artist:key.artist}:{})},label:!key.artist&&albumPattern.test(key.album)?t("ui.artwork.002"):t("ui.artwork.003")});
   return scopes;
 }
 export function sourceLabel(source:ArtworkItem['source']|undefined):string {
-  return source==='track'?'曲個別の画像':source==='album'?'アルバム画像':'画像なし';
+  return source==='track'?t("ui.artwork.004"):source==='album'?t("ui.artwork.005"):t("ui.artwork.006");
 }
 
 
@@ -53,16 +54,16 @@ export function validMbid(mbid:unknown):mbid is string {
   return typeof mbid==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mbid);
 }
 export function statusLabel(item:OnlineArtworkItem|undefined,eligible:boolean,enabled:boolean,busy:boolean):string {
-  if(!enabled)return 'オンライン画像オフ';
-  if(!eligible)return '名義・盤名が不明';
+  if(!enabled)return t("ui.artwork.007");
+  if(!eligible)return t("ui.artwork.008");
   switch(item?.status){
-    case 'found':return artworkData(item.data)&&validMbid(item.mbid)?'代表ジャケット':'画像を表示できません';
-    case 'ambiguous':return '候補が複数／照合保留';
-    case 'missing':return '画像未発見';
-    case 'error':return '取得失敗';
-    case 'disabled':return '取得停止';
-    case 'deferred':return '未照会（取得一時停止）';
-    default:return busy?'画像を照合中':'画像未取得';
+    case 'found':return artworkData(item.data)&&validMbid(item.mbid)?t("ui.artwork.009"):t("ui.artwork.010");
+    case 'ambiguous':return t("ui.artwork.011");
+    case 'missing':return t("ui.artwork.012");
+    case 'error':return t("ui.artwork.013");
+    case 'disabled':return t("ui.artwork.014");
+    case 'deferred':return t("ui.artwork.015");
+    default:return busy?t("ui.artwork.016"):t("ui.artwork.017");
   }
 }
 export function onlineImage(item:OnlineArtworkItem|undefined):string|undefined{
@@ -81,21 +82,21 @@ export function isArtworkPause(value:unknown):value is OnlineArtworkPause {
 }
 export function pauseDescription(p:OnlineArtworkPause):string {
   const provider=p.provider==='musicbrainz'?'MusicBrainz':'Cover Art Archive';
-  if(p.kind==='state_error')return '保存した取得状態を確認できないため一時停止しています。再試行で再開してください。';
+  if(p.kind==='state_error')return t("ui.artwork.018");
   const http=p.httpStatus===null?'':`（HTTP ${p.httpStatus}）`;
-  if(p.zone==='global'&&(p.kind==='rate_limited'||p.kind==='unavailable'))return `${provider} 全体の一時的な利用制限${http}により取得を中断しました。PCや個別の作品の問題ではありません。`;
-  if(p.kind==='rate_limited')return `${provider} が一時的にアクセスを制限しています${http}。未照会の作品はまだ判定されていません。`;
-  if(p.kind==='unavailable')return `${provider} が一時的に応答できません${http}。個別の作品の画像がないと確定したわけではありません。`;
-  if(p.kind==='timeout')return `${provider} の応答待ちが時間切れになりました。未照会の作品はまだ判定されていません。`;
-  if(p.kind==='connection')return `${provider} との接続を確立できませんでした。未照会の作品はまだ判定されていません。`;
-  return `${provider} の応答エラー${http}により取得を中断しました。未照会の作品はまだ判定されていません。`;
+  if(p.zone==='global'&&(p.kind==='rate_limited'||p.kind==='unavailable'))return t("ui.artwork.019", {p0:(provider),p1:(http)});
+  if(p.kind==='rate_limited')return t("ui.artwork.020", {p0:(provider),p1:(http)});
+  if(p.kind==='unavailable')return t("ui.artwork.021", {p0:(provider),p1:(http)});
+  if(p.kind==='timeout')return t("ui.artwork.022", {p0:(provider)});
+  if(p.kind==='connection')return t("ui.artwork.023", {p0:(provider)});
+  return t("ui.artwork.024", {p0:(provider),p1:(http)});
 }
 export function pauseTime(retryAt:number):string {
-  return new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(retryAt));
+  return new Intl.DateTimeFormat(currentLocale().intl,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(retryAt));
 }
 export function waitClock(ms:number):string {
   const seconds=Math.max(0,Math.ceil(ms/1000));
   const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
-  return h?`${h}時間${m}分`:m?`${m}分${String(s).padStart(2,'0')}秒`:`${s}秒`;
+  return h?t("ui.artwork.025", {p0:(h),p1:(m)}):m?t("ui.artwork.026", {p0:(m),p1:(String(s).padStart(2,'0'))}):t("ui.artwork.027", {p0:(s)});
 }
 

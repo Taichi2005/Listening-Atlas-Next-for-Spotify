@@ -1,3 +1,4 @@
+import {t,currentLocale} from "./i18n";
 export type View = 'overview' | 'rankings' | 'history' | 'library' | 'playlists' | 'wrapped' | 'technical' | 'discovery';
 export type Cell = string | number | boolean | null | undefined;
 export interface Row { [key: string]: unknown }
@@ -10,25 +11,27 @@ export interface Result {
   offset: number; limit: number; summary: Summary[]; note: string
 }
 export type Theme = 'system' | 'light' | 'dark';
-export const number = (n: number) => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).format(n);
+export const number = (n: number) => currentLocale().number(n);
 export function duration(value: number): string {
   if (!Number.isFinite(value) || value < 0) return '—';
   const seconds = Math.floor(value / 1000);
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60;
-  return h ? `${number(h)}時間 ${m}分` : m ? `${m}分 ${s}秒` : seconds ? `${s}秒` : value ? '1秒未満' : '0秒';
+  return h ? t("ui.model.001", {p0:(number(h)),p1:(m)}) : m ? t("ui.model.002", {p0:(m),p1:(s)}) : seconds ? t("ui.artwork.027", {p0:(s)}) : value ? t("ui.model.003") : t("ui.model.004");
 }
-export function formatCell(value: unknown, format?: string): string {
+export function formatCell(value: unknown, format?: string, key?:string): string {
   if (value == null || value === '') return '—';
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return '—';
-    if (format === 'boolean') return value === 1 ? 'はい' : value === 0 ? 'いいえ' : '—';
+    if (key==='year'||key==='selectedYear'||format==='year') return String(Math.trunc(value));
+    if (format === 'boolean') return value === 1 ? t("ui.model.005") : value === 0 ? t("ui.model.006") : '—';
     if (format === 'duration' || format === 'ms') return duration(value);
     if (format === 'percent') return `${number(value)}%`;
     return number(value);
   }
-  if (typeof value === 'boolean') return value ? 'はい' : 'いいえ';
+  if (typeof value === 'boolean') return value ? t("ui.model.005") : t("ui.model.006");
   if (typeof value === 'string') {
-    if (format === 'media') return ({music:'音楽',podcast:'ポッドキャスト',audiobook:'オーディオブック',video:'動画',unknown:'不明'} as Record<string,string>)[value] ?? value;
+    if(format==='date'||format==='datetime'||(key&&['at','ts','date','month','period','from','to','addedDate','firstAt','lastAt','firstPlayAt','lastPlayAt'].includes(key)))return currentLocale().date(value);
+    if (format === 'media') return ({music:t("ui.app.121"),podcast:t("ui.app.122"),audiobook:t("ui.app.123"),video:t("ui.app.124"),unknown:t("ui.app.125")} as Record<string,string>)[value] ?? value;
     return value;
   }
   return '—';
@@ -46,7 +49,7 @@ export function trackId(row: Row): string | undefined {
   }
 }
 export function titleText(row: Row): string {
-  return String(row.track ?? row.trackName ?? row.title ?? row.name ?? row.label ?? '曲名なし');
+  return String(row.track ?? row.trackName ?? row.title ?? row.name ?? row.label ?? t("ui.app.030"));
 }
 export function artistText(row: Row): string {
   return String(row.artist ?? row.artistName ?? row.creator ?? '');
@@ -64,14 +67,16 @@ export function daysBefore(days: number): string {
   return today.toISOString().slice(0, 10);
 }
 export const views: {id: View; label: string; icon: string; desc: string; group: string}[] = [
-  {id:'overview', label:'概要', icon:'overview', desc:'聴いた時間と日々のリズムを見渡す', group:'分析'},
-  {id:'rankings', label:'ランキング', icon:'rank', desc:'期間と集計方法を切り替えて、よく聴く音楽を知る', group:'分析'},
-  {id:'history', label:'再生履歴', icon:'history', desc:'記録された再生を日付・曲名で探す', group:'分析'},
-  {id:'library', label:'ライブラリ', icon:'library', desc:'エクスポートに含まれる保存曲を確認する', group:'コレクション'},
-  {id:'playlists', label:'プレイリスト', icon:'list', desc:'記録されたリストとその収録曲を見る', group:'コレクション'},
-  {id:'wrapped', label:'年ごとの振り返り', icon:'wrapped', desc:'取込済みSpotify公式サマリーで年ごとの傾向を見る', group:'コレクション'},
-  {id:'discovery', label:'発掘', icon:'discover', desc:'記録との違いや再発掘につながる候補を探す', group:'掘り下げ'},
-  {id:'technical', label:'技術データ', icon:'technical', desc:'観測できた再生環境・接続・技術情報を確認', group:'掘り下げ'}
+  {id:'overview', label:"ui.model.007", icon:'overview', desc:"ui.model.008", group:"ui.model.009"},
+  {id:'rankings', label:"ui.model.010", icon:'rank', desc:"ui.model.011", group:"ui.model.009"},
+  {id:'history', label:"ui.model.012", icon:'history', desc:"ui.model.013", group:"ui.model.009"},
+  {id:'library', label:"ui.model.014", icon:'library', desc:"ui.model.015", group:"ui.model.016"},
+  {id:'playlists', label:"ui.app.139", icon:'list', desc:"ui.model.017", group:"ui.model.016"},
+  {id:'wrapped', label:"ui.model.018", icon:'wrapped', desc:"ui.model.019", group:"ui.model.016"},
+  {id:'discovery', label:"ui.model.020", icon:'discover', desc:"ui.model.021", group:"ui.model.022"},
+  {id:'technical', label:"ui.import-result-summary.009", icon:'technical', desc:"ui.model.023", group:"ui.model.022"}
 ];
 
 
+
+export const getViews=(ctx=currentLocale())=>views.map(v=>({...v,label:ctx.text(v.label),desc:ctx.text(v.desc),group:ctx.text(v.group)}));

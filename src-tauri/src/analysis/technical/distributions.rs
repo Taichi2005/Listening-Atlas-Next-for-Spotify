@@ -1,4 +1,5 @@
 //! Exact composition by event family. No raw device names, identifiers, or URIs.
+use super::localized;
 use super::{cat, DateRange, Event, Grain, CHART_LIMIT, FILE, SETTINGS};
 use chrono::NaiveDate;
 use rusqlite::{params, Connection};
@@ -211,7 +212,8 @@ impl Dist {
             json!({"id":id,"title":title,"kind":"stacked100","unit":"%","series":series,
           "range":{"from":from,"to":to,"totalPeriods":count,"shownPeriods":ticks.len()},
           "truncated":truncated,"observedRange":self.dates.json(),"summary":summary(&self.whole,metric),
-          "note":format!("{note} 分母は各期間の対象イベント全件。未記録も分母に残し、対象イベント0の期間は空欄。{notice} 指定期間内のみを集計し、両端の週・月は途中の場合があります。要約は日付指定全体です。")}),
+          "note":format!("{note} 分母は各期間の対象イベント全件。未記録も分母に残し、対象イベント0の期間は空欄。{notice} 指定期間内のみを集計し、両端の週・月は途中の場合があります。要約は日付指定全体です。"),
+          "noteParts":[localized::part(note),localized::part("分母は各期間の対象イベント全件。未記録も分母に残し、対象イベント0の期間は空欄。"),localized::dynamic(if truncated {"data.tech.distTrunc"}else{"data.tech.distRange"},json!({"from":from,"to":to,"total":count,"shown":ticks.len()}),&notice),localized::part("指定期間内のみを集計し、両端の週・月は途中の場合があります。要約は日付指定全体です。")],"noteSeparator":" "}),
         )
     }
     pub(super) fn by_platform(
@@ -235,7 +237,8 @@ impl Dist {
         Some(
             json!({"id":id,"title":title,"kind":"stacked100","unit":"%","series":series,
           "truncated":false,"observedRange":self.dates.json(),"summary":summary(&self.whole,metric),
-          "note":format!("{note} 同じ技術イベントに記録されたOS分類のみ使用。OS未記録は別の分母。各OSのイベント数で100%にし、同時刻の別イベント・端末固有名は使いません。")}),
+          "note":format!("{note} 同じ技術イベントに記録されたOS分類のみ使用。OS未記録は別の分母。各OSのイベント数で100%にし、同時刻の別イベント・端末固有名は使いません。"),
+          "noteParts":[localized::part(note),localized::part("同じ技術イベントに記録されたOS分類のみ使用。OS未記録は別の分母。各OSのイベント数で100%にし、同時刻の別イベント・端末固有名は使いません。")],"noteSeparator":" "}),
         )
     }
 }

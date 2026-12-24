@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {locale,message as messageKey,setLanguage,languageOptions} from "./i18n";
+
   import {onMount} from 'svelte';
   import {init,use,type EChartsType} from 'echarts/core';
   import {BarChart} from 'echarts/charts';
@@ -19,7 +21,7 @@
   function render(data:Bucket[],whole:DayRange,selected:DayRange,night:boolean,visible:boolean){
     if(!chart||!visible||!validRange(whole)||!validRange(selected))return;
     const [start,end]=percentages(whole,selected);
-    const signature=JSON.stringify([whole,night,data.map(r=>[r.key,r.from,r.to,r.ms,r.status])]);
+    const signature=JSON.stringify([whole,night,$locale.code,data.map(r=>[r.key,r.from,r.to,r.ms,r.status])]);
     if(fingerprint===signature){
       const raw=(chart.getOption().dataZoom as any[])?.find(z=>z.id==='atlas-slider');
       if(typeof raw?.start==='number'&&typeof raw?.end==='number'&&equalRange(fromPercentages(whole,raw.start,raw.end),selected))return;
@@ -41,7 +43,7 @@
       series:[{type:'bar',xAxisIndex:0,yAxisIndex:0,silent:true,itemStyle:{color:accent,opacity:.5,borderRadius:[2,2,0,0]},barMaxWidth:20,
         data:data.map(r=>[(dayEpoch(r.from)+dayEpoch(r.to)+DAY)/2,typeof r.ms==='number'?r.ms:null])},
         {type:'bar',xAxisIndex:1,yAxisIndex:1,silent:true,itemStyle:{opacity:0},emphasis:{disabled:true},data:data.map(r=>[(dayEpoch(r.from)+dayEpoch(r.to)+DAY)/2,typeof r.ms==='number'?r.ms:null])}],
-      aria:{enabled:true,description:'全域の月別再生時間と、選択範囲のスライダー。日付入力でも調整できます。'},
+      aria:{enabled:true,description:$locale.t("ui.timeline-rail.001")},
       dataZoom:[
         {id:'atlas-slider',type:'slider',xAxisIndex:1,start,end,filterMode:'none',height:28,bottom:4,left:10,right:10,
           backgroundColor:grid,borderColor:grid,fillerColor:night?'rgba(130,220,183,.22)':'rgba(22,122,97,.14)',
@@ -68,11 +70,11 @@
     ready=true;
     return()=>{observer.disconnect();chart?.dispose();chart=undefined;};
   });
-  $: render(rail,domain,range,dark,ready);
+  $: {$locale.code;render(rail,domain,range,dark,ready);}
 </script>
-<div class="timeline-rail" aria-label="全域スライダー">
-  <div class="rail-label"><strong>全域レール（月別）</strong><span>ハンドルをドラッグ · 範囲を移動 · Ctrl＋ホイール</span></div>
-  <div class="rail-chart" bind:this={el} role="img" aria-label="全域の月別グラフと拡大縮小スライダー。下の日付入力でキーボード操作も可能。"></div>
-  <div class="rail-dates"><span>{domain.from}</span><span>{domain.to}</span></div>
+<div class="timeline-rail" aria-label={$locale.t("ui.timeline-rail.002")}>
+  <div class="rail-label"><strong>{$locale.t("ui.timeline-rail.003")}</strong><span>{$locale.t("ui.timeline-rail.004")}</span></div>
+  <div class="rail-chart" bind:this={el} role="img" aria-label={$locale.t("ui.timeline-rail.005")}></div>
+  <div class="rail-dates"><span>{$locale.date(domain.from)}</span><span>{$locale.date(domain.to)}</span></div>
 </div>
 

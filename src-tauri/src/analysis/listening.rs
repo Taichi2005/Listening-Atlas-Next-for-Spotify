@@ -7,11 +7,14 @@ use rusqlite::{
 use serde_json::{json, Map, Value};
 
 mod detail;
+mod i18n;
 mod timeline;
 mod wrapped;
 
 pub(super) fn augment(c: &Connection, view: &str, o: &Value, result: &mut Value) -> Out<()> {
-    detail::augment(c, view, o, result)
+    detail::augment(c, view, o, result)?;
+    i18n::annotate(view, o, result);
+    Ok(())
 }
 
 const BASE_NOTE: &str =
@@ -442,7 +445,7 @@ fn playlists(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
         // Filter the list identities, not their contents: counts always describe the whole list.
         if let Some(q) = sval(o, "q")? {
             let x = f.arg(q);
-            f.terms.push(format!("(instr('プレイリスト '||list_id,{x})>0 OR list_id IN (SELECT list_id FROM playlist_items WHERE instr(lower(coalesce(title,'')),lower({x}))>0 OR instr(lower(coalesce(artist,'')),lower({x}))>0 OR instr(lower(coalesce(album,'')),lower({x}))>0))"));
+            f.terms.push(format!("(instr('プレイリスト '||list_id,{x})>0 OR instr(lower('Playlist '||list_id),lower({x}))>0 OR instr('播放列表 '||list_id,{x})>0 OR instr('播放清單 '||list_id,{x})>0 OR instr('재생목록 '||list_id,{x})>0 OR list_id IN (SELECT list_id FROM playlist_items WHERE instr(lower(coalesce(title,'')),lower({x}))>0 OR instr(lower(coalesce(artist,'')),lower({x}))>0 OR instr(lower(coalesce(album,'')),lower({x}))>0))"));
         }
         let body=format!("SELECT list_id listId,'プレイリスト '||list_id title,count(*) items,count(added_date) dated FROM playlist_items{} GROUP BY list_id",f.sql());
         let total = cell(c, &format!("SELECT count(*) FROM ({body})"), &f.args)?;
@@ -525,13 +528,17 @@ fn wrapped(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     let like = if let Some(s) = q {
         let localized = WRAPPED_METRICS
             .iter()
-            .filter_map(|&(k, label, _)| label.contains(&*s).then(|| f.arg(k.to_owned())))
+            .filter_map(|&(k, label, _)| i18n::metric_label_matches(label, &s).then(|| f.arg(k.to_owned())))
             .collect::<Vec<_>>();
-        let extra = if localized.is_empty() {
+        let mut extra = if localized.is_empty() {
             String::new()
         } else {
             format!(" OR metric IN ({})", localized.join(","))
         };
+        if i18n::metric_label_matches("その他の公式指標", &s) {
+            let known = WRAPPED_METRICS.iter().map(|(k, _, _)| f.arg((*k).to_owned())).collect::<Vec<_>>();
+            extra.push_str(&format!(" OR metric NOT IN ({})", known.join(",")));
+        }
         let x = f.arg(s);
         format!(" WHERE instr(lower(coalesce(name,'')),lower({x}))>0 OR instr(lower(metric),lower({x}))>0 OR instr(lower(coalesce(uri,'')),lower({x}))>0 OR instr(cast(year AS TEXT),{x})>0{extra}")
     } else {

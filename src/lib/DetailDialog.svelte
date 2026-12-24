@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {locale,message as messageKey,setLanguage,languageOptions} from "./i18n";
+
   import {onMount,onDestroy,tick,untrack} from 'svelte';
   import {query} from './bridge';
   import {duration,number,formatCell,titleText,type Row} from './model';
@@ -16,15 +18,16 @@
   let trail=$state<{target:DetailTarget;all:boolean;offset:number;search:string;sort:string;scroll:number;focus:string}[]>([]);
   let data=$state<DetailResult|null>(null);
   let event=$state<DetailResult|null>(null);
+  let displayData=$derived($locale.localize(data));let displayEvent=$derived($locale.localize(event));
   let loading=$state(true),eventLoading=$state(false),error=$state(''),eventError=$state(''),message=$state('');
   let all=$state(untrack(()=>!from&&!to)),offset=$state(0),search=$state(''),sort=$state('newest');
   let seq=0,eventSeq=0,disposed=false;
   const limit=30;
   let title=$derived(data?.subject?.title||data?.subject?.artist||data?.subject?.album||titleText(data?.event??{})||initialName);
-  let chartSpec=$derived(makeChart(data?.monthly??[]));
+  let chartSpec=$derived($locale.read(makeChart(data?.monthly??[])));
   function makeChart(rows:Row[]):TechnicalChartSpec|null{
     if(!rows.length)return null;
-    return {id:'detail-months',title:'月ごとの再生時間',kind:'bar',unit:'分',note:'値は選択期間内の記録。欠測は空白、時間不明を0にしません。',truncated:false,series:[{key:'ms',label:'再生時間',points:rows.map(r=>({label:String(r.key??''),value:typeof r.ms==='number'?r.ms/60000:null,observed:Math.max(0,Number(r.events??0)-Number(r.missing??0)),eligible:Number(r.events??0),missing:Number(r.missing??0)}))}]};
+    return {id:'detail-months',title:$locale.t("ui.detail-dialog.001"),kind:'bar',unit:$locale.t("ui.detail-dialog.002"),note:$locale.t("ui.detail-dialog.003"),truncated:false,series:[{key:'ms',label:$locale.t("ui.app.132"),points:rows.map(r=>({label:String(r.key??''),value:typeof r.ms==='number'?r.ms/60000:null,observed:Math.max(0,Number(r.events??0)-Number(r.missing??0)),eligible:Number(r.events??0),missing:Number(r.missing??0)}))}]};
   }
   onMount(()=>{dialog.showModal();void load(true);});
   onDestroy(()=>{disposed=true;seq++;eventSeq++;});
@@ -38,25 +41,25 @@
     const eventId=selected.view==='track_detail'?selected.opts.eventId:undefined;
     if(resetEvent&&typeof eventId==='number'){
       eventLoading=true;const eventRequest=eventSeq;
-      void query(profileId,'play_detail',{id:eventId}).then(r=>{if(!disposed&&eventRequest===eventSeq)event=r as DetailResult;}).catch(()=>{if(!disposed&&eventRequest===eventSeq)eventError='該当の再生記録を取得できませんでした。';}).finally(()=>{if(!disposed&&eventRequest===eventSeq)eventLoading=false;});
+      void query(profileId,'play_detail',{id:eventId}).then(r=>{if(!disposed&&eventRequest===eventSeq)event=r as DetailResult;}).catch(()=>{if(!disposed&&eventRequest===eventSeq)eventError=messageKey("ui.detail-dialog.004");}).finally(()=>{if(!disposed&&eventRequest===eventSeq)eventLoading=false;});
     }else if(resetEvent)eventLoading=false;
     try{
       const next=await detailPromise as DetailResult;
       if(disposed||request!==seq)return;
       if(!next||!Array.isArray(next.rows)||!Array.isArray(next.columns))throw new Error('Invalid detail');
       data=next;
-    }catch{if(!disposed&&request===seq)error='詳細を読み込めませんでした。条件を確認して再試行してください。';}
+    }catch{if(!disposed&&request===seq)error=messageKey("ui.detail-dialog.005");}
     finally{if(!disposed&&request===seq)loading=false;}
   }
   async function go(next:DetailTarget){
     if(loading||sameTarget(next))return;
     const focused=document.activeElement as HTMLElement|null;
-    trail=[...trail.slice(-19),{target:{view:target.view,opts:{...target.opts}},all,offset,search,sort,scroll:body?.scrollTop??0,focus:focused?.getAttribute('aria-label')||focused?.textContent?.trim()||''}];target=next;offset=0;search='';data=null;await tick();body?.scrollTo(0,0);void load(true);
+    trail=[...trail.slice(-19),{target:{view:target.view,opts:{...target.opts}},all,offset,search,sort,scroll:body?.scrollTop??0,focus:focused?.dataset.detailFocus??''}];target=next;offset=0;search='';data=null;await tick();body?.scrollTo(0,0);void load(true);
   }
   async function back(){
     const previous=trail.at(-1);if(!previous||loading)return;
     trail=trail.slice(0,-1);target=previous.target;all=previous.all;offset=previous.offset;search=previous.search;sort=previous.sort;data=null;await load(true);await tick();body?.scrollTo(0,previous.scroll);
-    const focus=[...dialog.querySelectorAll<HTMLButtonElement>('button')].find(b=>(b.getAttribute('aria-label')||b.textContent?.trim())===previous.focus);focus?.focus({preventScroll:true});
+    const focus=[...dialog.querySelectorAll<HTMLButtonElement>('button')].find(b=>previous.focus!==''&&b.dataset.detailFocus===previous.focus);(focus??dialog.querySelector<HTMLElement>('#detail-title'))?.focus({preventScroll:true});
   }
   function sameTarget(next:DetailTarget){if(next.view!==target.view)return false;if(next.view==='track_detail'&&next.opts.uri&&data?.subject?.uri===next.opts.uri)return true;if(next.view==='artist_detail'||next.view==='album_detail')return next.opts.artist===target.opts.artist&&next.opts.album===target.opts.album&&next.opts.media===target.opts.media;return JSON.stringify(next.opts)===JSON.stringify(target.opts);}
   function detailRow(row:Row){const next=targetFor(row);if(next)void go(next);}
@@ -65,53 +68,53 @@
   function filter(e:SubmitEvent){e.preventDefault();offset=0;void load();}
   function dismiss(){dialog.close();}
   const fmt=(v:unknown)=>typeof v==='number'?number(v):v==null?'—':String(v);
-  const categoryNames:Record<string,string>={platform:'再生環境',reasonStart:'開始理由',reasonEnd:'終了理由',skipped:'スキップ',shuffle:'シャッフル',offline:'オフライン',tracks:'曲',artists:'アーティスト',albums:'アルバム'};
+  const categoryNames:Record<string,string>=$derived({platform:$locale.t("ui.detail-dialog.006"),reasonStart:$locale.t("ui.detail-dialog.007"),reasonEnd:$locale.t("ui.detail-dialog.008"),skipped:$locale.t("ui.detail-dialog.009"),shuffle:$locale.t("ui.detail-dialog.010"),offline:$locale.t("ui.detail-dialog.011"),tracks:$locale.t("ui.app.127"),artists:$locale.t("ui.app.128"),albums:$locale.t("ui.app.129")});
 </script>
 <dialog class="detail-dialog" bind:this={dialog} aria-labelledby="detail-title" onclose={onClose}>
-  <header class="detail-header"><div><span class="eyebrow">LISTENING DETAIL / 端末内データ</span><h2 id="detail-title">{detailLabel(target.view)}</h2><p>{data?.subject?.title||data?.subject?.artist||data?.subject?.album||(data?.event?titleText(data.event):initialName)}</p></div><div class="detail-header-actions">{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>前の詳細へ</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>元の画面へ</button></div></header>
+  <header class="detail-header"><div><span class="eyebrow">{$locale.t("ui.detail-dialog.012")}</span><h2 id="detail-title" tabindex="-1">{$locale.read((detailLabel(target.view)))}</h2><p>{$locale.read((displayData?.subject?.title||displayData?.subject?.artist||displayData?.subject?.album||(displayData?.event?titleText(displayData.event):initialName)))}</p></div><div class="detail-header-actions">{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>{$locale.t("ui.detail-dialog.013")}</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>{$locale.t("ui.detail-dialog.014")}</button></div></header>
   <div class="detail-body" bind:this={body}>
-    {#if loading&&!data}<div class="loading-panel"><span class="spinner"></span>詳細を集計しています…</div>{/if}
-    {#if error}<div class="notice" role="alert"><Icon name="info" size={17}/><span>{error}</span><button class="outline-button compact" onclick={()=>load(true)}>再試行</button></div>{/if}
-    {#if message}<div class="notice" role="status">{message}</div>{/if}
-    {#if data}
+    {#if loading&&!displayData}<div class="loading-panel"><span class="spinner"></span>{$locale.t("ui.detail-dialog.015")}</div>{/if}
+    {#if error}<div class="notice" role="alert"><Icon name="info" size={17}/><span>{$locale.text(error)}</span><button class="outline-button compact" onclick={()=>load(true)}>{$locale.t("ui.app.016")}</button></div>{/if}
+    {#if message}<div class="notice" role="status">{$locale.text(message)}</div>{/if}
+    {#if displayData}
       {#if target.view==='play_detail'}
-        <section class="detail-block"><h3>この再生の記録</h3>{#if data.event}<EventFacts row={data.event} columns={data.columns}/>{:else}<p class="subtle">指定した再生記録はありません。</p>{/if}
-          {#if validTarget(data.target)}<button class="primary-button" onclick={()=>go(validTarget(data?.target)!)}>曲全体の詳細 <Icon name="chevron" size={15}/></button>{/if}
+        <section class="detail-block"><h3>{$locale.t("ui.detail-dialog.016")}</h3>{#if displayData.event}<EventFacts row={displayData.event} columns={displayData.columns}/>{:else}<p class="subtle">{$locale.t("ui.detail-dialog.017")}</p>{/if}
+          {#if validTarget(displayData.target)}<button class="primary-button" data-detail-focus="record-track" onclick={()=>go(validTarget(displayData?.target)!)}>{$locale.t("ui.detail-dialog.018")} <Icon name="chevron" size={15}/></button>{/if}
         </section>
       {:else}
-        <div class="detail-identity"><div class="detail-identity-icon"><Icon name="music" size={30}/></div><div><h3>{data.subject?.title||data.subject?.artist||data.subject?.album||initialName}</h3><p>{[data.subject?.artist,data.subject?.album].filter(Boolean).join(' · ')}</p><span class="subtle">{identityText(data.subject?.identity)}</span>{#if data.subject?.evidence}<p class="subtle">{data.subject.evidence}</p>{/if}</div><EntityButton uri={data.subject?.uri} title={data.subject?.title??initialName} onError={m=>message=m}/></div>
-        <div class="detail-scope"><div><strong>集計範囲</strong><p class="subtle">{all?'全期間（取り込んだ履歴）':[from||'開始日指定なし',to||'終了日指定なし'].join(' ～ ')+' JST'}</p></div><div class="segmented"><button class:chosen={!all} disabled={!from&&!to||loading} onclick={()=>setAll(false)}>元の期間</button><button class:chosen={all} disabled={loading} onclick={()=>setAll(true)}>全期間</button></div></div>
-        {#if data.stats}
+        <div class="detail-identity"><div class="detail-identity-icon"><Icon name="music" size={30}/></div><div><h3>{displayData.subject?.title||displayData.subject?.artist||displayData.subject?.album||initialName}</h3><p>{[displayData.subject?.artist,displayData.subject?.album].filter(Boolean).join(' · ')}</p><span class="subtle">{$locale.read((identityText(displayData.subject?.identity)))}</span>{#if displayData.subject?.evidence}<p class="subtle">{displayData.subject.evidence}</p>{/if}</div><EntityButton uri={displayData.subject?.uri} title={displayData.subject?.title??initialName} onError={m=>message=m}/></div>
+        <div class="detail-scope"><div><strong>{$locale.t("ui.detail-dialog.019")}</strong><p class="subtle">{all?$locale.t("ui.detail-dialog.020"):[from?$locale.date(from):$locale.t("ui.detail-dialog.021"),to?$locale.date(to):$locale.t("ui.detail-dialog.022")].join(' ～ ')+' JST'}</p></div><div class="segmented"><button class:chosen={!all} disabled={!from&&!to||loading} onclick={()=>setAll(false)}>{$locale.t("ui.detail-dialog.023")}</button><button class:chosen={all} disabled={loading} onclick={()=>setAll(true)}>{$locale.t("ui.app.103")}</button></div></div>
+        {#if displayData.stats}
           <div class="detail-stat-grid">
-            <div class="detail-stat"><span>再生時間</span><strong>{typeof data.stats.ms==='number'?duration(data.stats.ms):'—'}</strong></div>
-            <div class="detail-stat"><span>再生回数</span><strong>{fmt(data.stats.plays)} 回</strong><small>30秒以上 {fmt(data.stats.plays30)} 回</small></div>
-            <div class="detail-stat"><span>再生した日</span><strong>{fmt(data.stats.days)} 日</strong><small>再訪 {fmt(data.stats.revisits)} 日</small></div>
-            <div class="detail-stat"><span>最後の再生</span><strong class="detail-date">{data.stats.lastPlayAt??'—'}</strong><small>最初 {data.stats.firstPlayAt??'—'}</small></div>
+            <div class="detail-stat"><span>{$locale.t("ui.app.132")}</span><strong>{$locale.read((typeof displayData.stats.ms==='number'?duration(displayData.stats.ms):'—'))}</strong></div>
+            <div class="detail-stat"><span>{$locale.t("ui.app.131")}</span><strong>{fmt(displayData.stats.plays)} {$locale.t("ui.detail-dialog.024")}</strong><small>{$locale.t("ui.detail-dialog.025")} {fmt(displayData.stats.plays30)} {$locale.t("ui.detail-dialog.024")}</small></div>
+            <div class="detail-stat"><span>{$locale.t("ui.detail-dialog.026")}</span><strong>{fmt(displayData.stats.days)} {$locale.t("ui.app.108")}</strong><small>{$locale.t("ui.detail-dialog.027")} {fmt(displayData.stats.revisits)} {$locale.t("ui.app.108")}</small></div>
+            <div class="detail-stat"><span>{$locale.t("ui.detail-dialog.028")}</span><strong class="detail-date">{$locale.date(displayData.stats.lastPlayAt??"—")}</strong><small>{$locale.t("ui.detail-dialog.029")} {$locale.date(displayData.stats.firstPlayAt??"—")}</small></div>
           </div>
-          <dl class="detail-facts detail-facts-compact"><div><dt>集計元</dt><dd>{data.stats.sourceLabel??'取り込んだ履歴'}</dd></div><div><dt>履歴記録</dt><dd>{fmt(data.stats.events)} 件</dd></div><div><dt>0ms記録</dt><dd>{fmt(data.stats.zero)} 件</dd></div><div><dt>時間不明</dt><dd>{fmt(data.stats.missing)} 件</dd></div><div><dt>保存曲</dt><dd>{data.stats.saved==null?'未確認':data.stats.saved?'保存済み':'取込資料に一致なし'}</dd></div><div><dt>収録プレイリスト</dt><dd>{fmt(data.stats.playlistCount)}</dd></div><div><dt>初回記録</dt><dd>{data.stats.firstAt??'—'}</dd></div><div><dt>最終記録</dt><dd>{data.stats.lastAt??'—'}</dd></div>{#if data.subject?.uri}<div><dt>曲・作品の識別URI</dt><dd><code>{data.subject.uri}</code></dd></div>{/if}</dl>
-          {#if !all&&data.lifetimeStats}<p class="detail-lifetime">全期間参考：再生 {fmt(data.lifetimeStats.plays)} 回 · {typeof data.lifetimeStats.ms==='number'?duration(data.lifetimeStats.ms):'時間不明'} · 最後 {data.lifetimeStats.lastPlayAt??'—'}</p>{/if}
+          <dl class="detail-facts detail-facts-compact"><div><dt>{$locale.t("ui.detail-dialog.030")}</dt><dd>{displayData.stats.sourceLabel??$locale.t("ui.detail-dialog.031")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.032")}</dt><dd>{fmt(displayData.stats.events)} {$locale.t("ui.app.169")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.033")}</dt><dd>{fmt(displayData.stats.zero)} {$locale.t("ui.app.169")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.034")}</dt><dd>{fmt(displayData.stats.missing)} {$locale.t("ui.app.169")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.035")}</dt><dd>{displayData.stats.saved==null?$locale.t("ui.detail-dialog.036"):displayData.stats.saved?$locale.t("ui.detail-dialog.037"):$locale.t("ui.detail-dialog.038")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.039")}</dt><dd>{fmt(displayData.stats.playlistCount)}</dd></div><div><dt>{$locale.t("ui.detail-dialog.040")}</dt><dd>{$locale.date(displayData.stats.firstAt??"—")}</dd></div><div><dt>{$locale.t("ui.detail-dialog.041")}</dt><dd>{$locale.date(displayData.stats.lastAt??"—")}</dd></div>{#if displayData.subject?.uri}<div><dt>{$locale.t("ui.detail-dialog.042")}</dt><dd><code>{displayData.subject.uri}</code></dd></div>{/if}</dl>
+          {#if !all&&displayData.lifetimeStats}<p class="detail-lifetime">{$locale.t("ui.detail-dialog.043")} {fmt(displayData.lifetimeStats.plays)} {$locale.t("ui.detail-dialog.044")} {$locale.read((typeof displayData.lifetimeStats.ms==='number'?duration(displayData.lifetimeStats.ms):$locale.t("ui.detail-dialog.034")))} {$locale.t("ui.detail-dialog.045")} {$locale.date(displayData.lifetimeStats.lastPlayAt??"—")}</p>{/if}
         {/if}
-        {#if event||data.selectedEvent||eventLoading||eventError}
-          <section class="detail-block"><h3>選択した再生の詳細</h3>{#if eventLoading}<p class="subtle">読込中…</p>{:else if event?.event}<EventFacts row={event.event} columns={event.columns}/>{:else if data.selectedEvent}<EventFacts row={data.selectedEvent} columns={data.columns}/>{:else}<p class="subtle">{eventError||'個別記録はありません。'}</p>{/if}</section>
+        {#if displayEvent||displayData.selectedEvent||eventLoading||eventError}
+          <section class="detail-block"><h3>{$locale.t("ui.detail-dialog.046")}</h3>{#if eventLoading}<p class="subtle">{$locale.t("ui.detail-dialog.047")}</p>{:else if displayEvent?.event}<EventFacts row={displayEvent.event} columns={displayEvent.columns}/>{:else if displayData.selectedEvent}<EventFacts row={displayData.selectedEvent} columns={displayData.columns}/>{:else}<p class="subtle">{$locale.text(eventError)||$locale.t("ui.detail-dialog.048")}</p>{/if}</section>
         {/if}
         {#if chartSpec}<TechnicalChart spec={chartSpec} {dark} compact={true}/>{/if}
-        {#if data.subject?.links&&Object.values(data.subject.links).some(validTarget)}
-          <section class="detail-block"><h3>関連する詳細</h3><div class="detail-links">{#each Object.entries(data.subject.links) as [kind,value]}{#if validTarget(value)&&!sameTarget(validTarget(value)!)}<button class="outline-button" onclick={()=>go(validTarget(value)!)}>{categoryNames[kind+'s']??kind}の詳細 <Icon name="chevron" size={15}/></button>{/if}{/each}</div></section>
+        {#if displayData.subject?.links&&Object.values(displayData.subject.links).some(validTarget)}
+          <section class="detail-block"><h3>{$locale.t("ui.detail-dialog.049")}</h3><div class="detail-links">{#each Object.entries(displayData.subject.links) as [kind,value]}{#if validTarget(value)&&!sameTarget(validTarget(value)!)}<button class="outline-button" data-detail-focus={'link:'+kind} onclick={()=>go(validTarget(value)!)}>{categoryNames[kind+'s']??kind}{$locale.t("ui.detail-dialog.050")} <Icon name="chevron" size={15}/></button>{/if}{/each}</div></section>
         {/if}
-        {#if data.related}
-          <div class="detail-related-grid">{#each Object.entries(data.related) as [key,rows]}{#if rows.length}<section class="detail-block"><h3>関連 {categoryNames[key]??key}</h3><ol class="detail-rank">{#each rows.slice(0,10) as row,i}<li><span class="rank-index">{i+1}</span><div><button disabled={!targetFor(row)} class="text-button detail-name" onclick={()=>detailRow(row)}>{titleText(row)}</button><small>{String(row.artist??'')}</small></div><span>{typeof row.ms==='number'?duration(row.ms):'—'}</span></li>{/each}</ol></section>{/if}{/each}</div>
+        {#if displayData.related}
+          <div class="detail-related-grid">{#each Object.entries(displayData.related) as [key,rows]}{#if rows.length}<section class="detail-block"><h3>{$locale.t("ui.detail-dialog.051")} {categoryNames[key]??key}</h3><ol class="detail-rank">{#each rows.slice(0,10) as row,i}<li><span class="rank-index">{i+1}</span><div><button disabled={!targetFor(row)} class="text-button detail-name" data-detail-focus={'related:'+key+':'+i} onclick={()=>detailRow(row)}>{$locale.read((titleText(row)))}</button><small>{String(row.artist??'')}</small></div><span>{$locale.read((typeof row.ms==='number'?duration(row.ms):'—'))}</span></li>{/each}</ol></section>{/if}{/each}</div>
         {/if}
-        {#if data.breakdown}
-          <details class="detail-block"><summary>再生環境・開始／終了理由などの内訳</summary><div class="detail-breakdowns">{#each Object.entries(data.breakdown) as [key,rows]}{#if rows.length}<div><h4>{categoryNames[key]??key}</h4>{#each rows as row}<p><span>{formatCell(row.label??row.key)}</span><strong>{fmt(row.count)} 件</strong></p>{/each}</div>{/if}{/each}</div></details>
+        {#if displayData.breakdown}
+          <details class="detail-block"><summary>{$locale.t("ui.detail-dialog.052")}</summary><div class="detail-breakdowns">{#each Object.entries(displayData.breakdown) as [key,rows]}{#if rows.length}<div><h4>{categoryNames[key]??key}</h4>{#each rows as row}<p><span>{$locale.read((formatCell(row.label??row.key)))}</span><strong>{fmt(row.count)} {$locale.t("ui.app.169")}</strong></p>{/each}</div>{/if}{/each}</div></details>
         {/if}
-        <section class="detail-block"><div class="detail-history-head"><h3>該当する再生履歴</h3><span class="chip">{number(data.total??0)} 件</span></div>
-          <form class="detail-history-filter" onsubmit={filter}><input aria-label="詳細内の履歴検索" placeholder="この履歴を検索" bind:value={search}/><select aria-label="詳細の履歴並び順" bind:value={sort} onchange={()=>{offset=0;void load();}}><option value="newest">新しい順</option><option value="oldest">古い順</option><option value="longest">再生時間順</option></select><button type="submit" class="outline-button compact">検索</button></form>
-          {#if data.rows.length}<div class="table-scroll detail-history-table" role="region" aria-label="曲詳細の再生履歴"><table><thead><tr><th>再生日時（JST）</th><th>再生時間</th><th>環境</th><th>記録詳細</th></tr></thead><tbody>{#each data.rows as row}<tr><td>{formatCell(row.at??row.ts)}</td><td>{formatCell(row.ms,'duration')}</td><td>{formatCell(row.platform)}</td><td>{#if typeof row.id==='number'}<button class="text-button" onclick={()=>playRow(row)}>この再生 <Icon name="chevron" size={13}/></button>{/if}</td></tr>{/each}</tbody></table></div>
-          <div class="pagination"><span>{number((data.offset??0)+1)}–{number((data.offset??0)+data.rows.length)} / {number(data.total)} 件</span><div><button class="outline-button compact" disabled={loading||offset===0} onclick={()=>{offset=Math.max(0,offset-limit);void load();}}>前へ</button><button class="outline-button compact" disabled={loading||offset+data.rows.length>=data.total} onclick={()=>{offset+=limit;void load();}}>次へ</button></div></div>
-          {:else}<p class="subtle">この条件の再生記録はありません。</p>{/if}
+        <section class="detail-block"><div class="detail-history-head"><h3>{$locale.t("ui.detail-dialog.053")}</h3><span class="chip">{$locale.read((number(displayData.total??0)))} {$locale.t("ui.app.169")}</span></div>
+          <form class="detail-history-filter" onsubmit={filter}><input aria-label={$locale.t("ui.detail-dialog.054")} placeholder={$locale.t("ui.detail-dialog.055")} bind:value={search}/><select aria-label={$locale.t("ui.detail-dialog.056")} bind:value={sort} onchange={()=>{offset=0;void load();}}><option value="newest">{$locale.t("ui.app.135")}</option><option value="oldest">{$locale.t("ui.app.136")}</option><option value="longest">{$locale.t("ui.app.137")}</option></select><button type="submit" class="outline-button compact">{$locale.t("ui.detail-dialog.057")}</button></form>
+          {#if displayData.rows.length}<div class="table-scroll detail-history-table" role="region" aria-label={$locale.t("ui.detail-dialog.058")}><table><thead><tr><th>{$locale.t("ui.detail-dialog.059")}</th><th>{$locale.t("ui.app.132")}</th><th>{$locale.t("ui.detail-dialog.060")}</th><th>{$locale.t("ui.detail-dialog.061")}</th></tr></thead><tbody>{#each displayData.rows as row}<tr><td>{$locale.read((formatCell(row.at??row.ts,undefined,'at')))}</td><td>{$locale.read((formatCell(row.ms,'duration')))}</td><td>{$locale.read((formatCell(row.platform)))}</td><td>{#if typeof row.id==='number'}<button class="text-button" data-detail-focus={'play:'+row.id} onclick={()=>playRow(row)}>{$locale.t("ui.detail-dialog.062")} <Icon name="chevron" size={13}/></button>{/if}</td></tr>{/each}</tbody></table></div>
+          <div class="pagination"><span>{$locale.read((number((displayData.offset??0)+1)))}–{$locale.read((number((displayData.offset??0)+displayData.rows.length)))} / {$locale.read((number(displayData.total)))} {$locale.t("ui.app.169")}</span><div><button class="outline-button compact" disabled={loading||offset===0} onclick={()=>{offset=Math.max(0,offset-limit);void load();}}>{$locale.t("ui.app.172")}</button><button class="outline-button compact" disabled={loading||offset+displayData.rows.length>=displayData.total} onclick={()=>{offset+=limit;void load();}}>{$locale.t("ui.app.174")}</button></div></div>
+          {:else}<p class="subtle">{$locale.t("ui.detail-dialog.063")}</p>{/if}
         </section>
       {/if}
-      {#if data.note}<p class="subtle detail-note">{data.note}</p>{/if}
+      {#if displayData.note}<p class="subtle detail-note">{displayData.note}</p>{/if}
     {/if}
   </div>
 </dialog>

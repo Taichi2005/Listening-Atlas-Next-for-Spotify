@@ -1,3 +1,4 @@
+import {t,currentLocale} from "./i18n";
 import type {Summary,Column} from './model';
 import {number,validDate} from './model';
 export type Grain='auto'|'month'|'week'|'day';
@@ -34,19 +35,19 @@ export function fromPercentages(domain:DayRange,start:number,end:number):DayRang
   const hi=Math.min(days,Math.max(lo+1,Math.round(end/100*days)))-1;
   return {from:epochDay(origin+lo*DAY),to:epochDay(origin+hi*DAY)};
 }
-export const grainLabel=(grain:ResolvedGrain)=>({month:'月別',week:'週別',day:'日別'})[grain]??'時系列';
-export function rangeText(range:DayRange|null|undefined){return range?`${range.from} ～ ${range.to}`:'—';}
+export const grainLabel=(grain:ResolvedGrain)=>({month:t("ui.app.145"),week:t("ui.app.144"),day:t("ui.app.143")})[grain]??t("ui.timeline.001");
+export function rangeText(range:DayRange|null|undefined){return range?currentLocale().date(range.from)+" ～ "+currentLocale().date(range.to):"—";}
 export function bucketLabel(row:Bucket):string {
-  const status=row.status==='partial'?'一部時間不明':row.status==='unknown'?'時間不明':row.status==='outside'?'観測範囲外':row.status==='empty'?'記録なし':row.ms===0&&row.events>0?'0msの記録あり':'記録あり';
-  return status+(row.partialCoverage?'（観測範囲の一部）':'');
+  const status=row.status==='partial'?t("ui.timeline.002"):row.status==='unknown'?t("ui.detail-dialog.034"):row.status==='outside'?t("ui.timeline.003"):row.status==='empty'?t("ui.app.116"):row.ms===0&&row.events>0?t("ui.timeline.004"):t("ui.timeline.005");
+  return status+(row.partialCoverage?t("ui.timeline.006"):'');
 }
 export function preciseDuration(ms:number|null):string{
   if(ms===null||!Number.isFinite(ms)||ms<0)return '—';
-  if(ms===0)return '0秒';
-  if(ms<1000)return '1秒未満';
+  if(ms===0)return t("ui.model.004");
+  if(ms<1000)return t("ui.model.003");
   const seconds=Math.floor(ms/1000),h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60;
-  return h?`${number(h)}時間 ${m}分 ${s}秒`:m?`${m}分 ${s}秒`:`${s}秒`;
+  return h?t("ui.timeline.007", {p0:(number(h)),p1:(m),p2:(s)}):m?t("ui.model.002", {p0:(m),p1:(s)}):t("ui.artwork.027", {p0:(s)});
 }
 export function bucketLines(row:Bucket):string{
-  return [rangeText(row),`再生時間: ${row.ms===null?(row.status==='empty'?'記録なし':row.status==='outside'?'観測範囲外':'時間不明'):preciseDuration(row.ms)+'（'+number(row.ms)+' ms）'}`,`再生回数: ${number(row.plays)} 回 / 履歴: ${number(row.events)} 件`,`時間不明 ${number(row.missing)} 件 / 0ms ${number(row.zero)} 件`,bucketLabel(row)].join('\n');
+  return [rangeText(row),t("ui.timeline.008", {p0:(row.ms===null?(row.status==='empty'?t("ui.app.116"):row.status==='outside'?t("ui.timeline.003"):t("ui.detail-dialog.034")):preciseDuration(row.ms)+'（'+number(row.ms)+' ms）')}),t("ui.timeline.009", {p0:(number(row.plays)),p1:(number(row.events))}),t("ui.timeline.010", {p0:(number(row.missing)),p1:(number(row.zero))}),bucketLabel(row)].join('\n');
 }

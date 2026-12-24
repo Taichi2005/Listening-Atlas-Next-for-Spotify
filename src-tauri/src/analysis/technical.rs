@@ -4,6 +4,7 @@ use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 mod distributions;
+pub(super) mod localized;
 use distributions::Distributions;
 
 pub(super) type Answer = Result<Value, String>;
@@ -758,7 +759,8 @@ fn line(
     Some(
         json!({"id":id,"title":title,"kind":"line","unit":unit,"series":series,"truncated":truncated,
       "range":{"from":from,"to":to,"totalPeriods":count,"shownPeriods":ticks.len()},"observedRange":dates.json(),
-      "note":format!("{note} {range_note} 日付フィルター内の記録だけを集計するため、両端の週・月は途中から／途中までの場合があります。空白は値が未記録、0は有効なゼロ値です。")}),
+      "note":format!("{note} {range_note} 日付フィルター内の記録だけを集計するため、両端の週・月は途中から／途中までの場合があります。空白は値が未記録、0は有効なゼロ値です。"),
+      "noteParts":[localized::part(note),localized::dynamic(if truncated {"data.tech.lineTruncated"}else{"data.tech.lineRange"},json!({"from":from,"to":to,"total":count,"shown":ticks.len()}),&range_note),localized::part("日付フィルター内の記録だけを集計するため、両端の週・月は途中から／途中までの場合があります。空白は値が未記録、0は有効なゼロ値です。")],"noteSeparator":" "}),
     )
 }
 fn category_chart(
@@ -1217,8 +1219,21 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
             "各指標の対象件数はその技術イベントの件数。kbpsは1,000 bpsです。ログ上の選択ファイルや設定値と、再生中の実測速度・聴こえた音質は別物です。"
         }
     };
-    let note=format!("{note} グラフは日付フィルター内の集計で、表の文字検索とページ移動には左右されません。各値に観測数・対象件数・欠測を添えます。技術OS別の図は同一イベントにOS分類があるときのみ表示します。未取得・旧形式の場合は主履歴OSで補完しません。");
-    Ok(page(o, &cols, rows, summary, &note, section, charts, grain))
+    let suffix="グラフは日付フィルター内の集計で、表の文字検索とページ移動には左右されません。各値に観測数・対象件数・欠測を添えます。技術OS別の図は同一イベントにOS分類があるときのみ表示します。未取得・旧形式の場合は主履歴OSで補完しません。";
+    let mut result = page(
+        o,
+        &cols,
+        rows,
+        summary,
+        &format!("{note} {suffix}"),
+        section,
+        charts,
+        grain,
+    );
+    result["noteParts"] = json!([localized::part(note), localized::part(suffix)]);
+    result["noteSeparator"] = json!(" ");
+    localized::annotate(&mut result, true);
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -1856,5 +1871,90 @@ mod tests {
             200
         );
         assert_eq!(dist_series(d, "bps-160000")["points"][199]["value"], 100.);
+    }
+
+    #[test]
+    fn localized_technical_charts_have_keys_and_params_without_changing_observations() {
+        let c = setup();
+        let day = ts("2025-01-01");
+        e(&c, 1, day, FILE, "bitrate_bps", Some(160000.), None);
+        e(&c, 1, day, FILE, "platform", None, Some("android"));
+        e(&c, 2, day + 86400, FILE, "event", Some(1.), None);
+        e(&c, 3, day, DOWNLOAD, "wifi_bytes", Some(0.), None);
+        e(
+            &c,
+            4,
+            day,
+            "AudioRouteSegmentEnd",
+            "route",
+            None,
+            Some("speaker"),
+        );
+        e(
+            &c,
+            5,
+            day,
+            "ConnectionInfo",
+            "connection",
+            None,
+            Some("wifi"),
+        );
+        e(&c, 6, day, SETTINGS, "wifi_mode", None, Some("automatic"));
+        e(&c, 7, day, "PlaybackError", "fatal", Some(0.), None);
+        c.execute("INSERT INTO history VALUES(?,'ios')", [day])
+            .unwrap();
+        fn assert_parts(v: &Value) {
+            match v {
+                Value::Array(a) => {
+                    for x in a {
+                        assert_parts(x)
+                    }
+                }
+                Value::Object(m) => {
+                    for (k, x) in m {
+                        if k.ends_with("Parts") {
+                            for part in x.as_array().unwrap() {
+                                assert!(
+                                    part["key"].as_str().is_some_and(|s| !s.is_empty()),
+                                    "unmapped presentation part: {part}"
+                                )
+                            }
+                        }
+                        assert_parts(x)
+                    }
+                }
+                _ => {}
+            }
+        }
+        for section in [
+            "metrics", "series", "network", "routes", "devices", "quality",
+        ] {
+            let v = query(
+                &c,
+                &json!({"section":section,"grain":"day","metric":"bitrate_bps"}),
+            )
+            .unwrap();
+            assert_parts(&v);
+            assert_eq!(v["noteParts"].as_array().unwrap().len(), 2);
+            for chart in v["charts"].as_array().unwrap() {
+                assert!(chart["titleKey"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("data.tech.")));
+                assert!(chart.get("noteKey").is_some() || chart.get("noteParts").is_some());
+            }
+        }
+        let v = query(
+            &c,
+            &json!({"section":"series","grain":"day","metric":"bitrate_bps"}),
+        )
+        .unwrap();
+        let chart = get_chart(&v, "file-composition");
+        assert_eq!(chart["titleKey"], "data.tech.bitrateTrend");
+        let p = dist_series(chart, "missing");
+        assert_eq!(p["labelKey"], "data.tech.missing");
+        assert_eq!(p["points"][1]["count"], 1);
+        assert_eq!(p["points"][1]["value"], 100.);
+        assert_eq!(chart["noteParts"][2]["params"]["from"], "2025-01-01");
+        assert!(p["points"][0].get("labelKey").is_none());
     }
 }

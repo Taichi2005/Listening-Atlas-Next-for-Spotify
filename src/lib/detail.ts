@@ -1,3 +1,4 @@
+import {t,currentLocale} from "./i18n";
 import type {Row,Column,Summary} from './model';
 export type DetailView='track_detail'|'artist_detail'|'album_detail'|'play_detail';
 export type DetailTarget={view:DetailView;opts:Record<string,unknown>};
@@ -22,5 +23,5 @@ export type DetailOpen=(target:DetailTarget,row:Row,trigger:HTMLElement,range?:{
 export interface DetailSubject {title?:string|null;artist?:string|null;album?:string|null;uri?:string|null;media?:string|null;identity?:'uri'|'fields'|'event'|'artist'|'album';evidence?:string;metadataSource?:string|null;links?:Record<string,DetailTarget>}
 export interface DetailStats {source?:string|null;sourceLabel?:string|null;events?:number;plays?:number;plays30?:number;ms?:number|null;days?:number;revisits?:number;zero?:number;missing?:number;firstAt?:string|null;lastAt?:string|null;firstPlayAt?:string|null;lastPlayAt?:string|null;saved?:boolean|null;playlistCount?:number|null}
 export interface DetailResult {view:DetailView;subject?:DetailSubject;event?:Row|null;selectedEvent?:Row|null;target?:DetailTarget|null;stats?:DetailStats;lifetimeStats?:DetailStats;summary?:Summary[];columns:Column[];rows:Row[];total:number;offset:number;limit:number;note:string;monthly?:Row[];years?:Row[];topMonths?:Row[];topYears?:Row[];breakdown?:Record<string,Row[]>;related?:Record<string,Row[]>}
-export const detailLabel=(view:DetailView)=>({track_detail:'曲詳細',artist_detail:'アーティスト詳細',album_detail:'アルバム詳細',play_detail:'再生記録の詳細'})[view];
-export const identityText=(v?:DetailSubject['identity'])=>v==='uri'?'Spotifyの同一IDで集計':v==='fields'?'名称・名義・盤の一致したURIなし記録。実際に同一録音とは限りません。':v==='event'?'識別情報が不足しているため、選択した1記録のみ表示。':v==='artist'?'名義の完全一致グループ':v==='album'?'盤名・名義の完全一致グループ':'取り込まれた記録に基づく集計';
+export const detailLabel=(view:DetailView)=>({track_detail:t("ui.detail.001"),artist_detail:t("ui.detail.002"),album_detail:t("ui.detail.003"),play_detail:t("ui.detail.004")})[view];
+export const identityText=(v?:DetailSubject['identity'])=>v==='uri'?t("ui.detail.005"):v==='fields'?t("ui.detail.006"):v==='event'?t("ui.detail.007"):v==='artist'?t("ui.detail.008"):v==='album'?t("ui.detail.009"):t("ui.detail.010");

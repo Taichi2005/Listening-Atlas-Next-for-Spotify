@@ -276,7 +276,7 @@ fn official(c: &Connection, year: i64, personal: &[Value]) -> Out<Value> {
             }
             "listening_age" => {
                 if let Some(v) = r["value"].as_f64() {
-                    identities.push(json!({"category":m,"label":"リスニング年齢","value":format!("{v:.0}歳"),"source":"official"}));
+                    identities.push(json!({"category":m,"label":"リスニング年齢","value":format!("{v:.0}歳"),"valueKey":"data.wrapped.listening_age_value","valueParams":{"age":format!("{v:.0}")},"source":"official"}));
                 }
             }
             _ if m.starts_with("artist_month_") => {
@@ -434,10 +434,10 @@ fn local(c: &Connection, year: i64) -> Out<Value> {
     let d = t["days"].as_i64().unwrap_or(0);
     let mut titles = Vec::new();
     if d >= 180 {
-        titles.push(json!({"title":"日々のリスナー","reason":format!("再生時間が正の記録が{d}日あります。")}))
+        titles.push(json!({"title":"日々のリスナー","titleKey":"data.wrapped.title.daily","reason":format!("再生時間が正の記録が{d}日あります。"),"reasonKey":"data.wrapped.title.daily_reason","reasonParams":{"days":d}}))
     }
     if active_months >= 10 {
-        titles.push(json!({"title":"季節を越える音楽旅","reason":format!("{active_months}か月に再生が記録されています。")}))
+        titles.push(json!({"title":"季節を越える音楽旅","titleKey":"data.wrapped.title.seasons","reason":format!("{active_months}か月に再生が記録されています。"),"reasonKey":"data.wrapped.title.seasons_reason","reasonParams":{"months":active_months}}))
     }
     let n = stats
         .iter()
@@ -445,13 +445,13 @@ fn local(c: &Connection, year: i64) -> Out<Value> {
         .and_then(|s| s["value"].as_i64())
         .unwrap_or(0);
     if n >= 500 {
-        titles.push(json!({"title":"音楽の探検家","reason":format!("曲IDまたは曲名で区別した{n}曲を聴いています。")}))
+        titles.push(json!({"title":"音楽の探検家","titleKey":"data.wrapped.title.explorer","reason":format!("曲IDまたは曲名で区別した{n}曲を聴いています。"),"reasonKey":"data.wrapped.title.explorer_reason","reasonParams":{"tracks":n}}))
     }
     if let Some(top) = tracks.first() {
         let a = top["ms"].as_f64().unwrap_or(0.0);
         let all = t["music_ms"].as_f64().unwrap_or(0.0);
         if all > 0.0 && a / all >= 0.1 && top["plays"].as_i64().unwrap_or(0) >= 5 {
-            titles.push(json!({"title":"お気に入りリピーター","reason":format!("最上位1曲が音楽再生時間の{:.1}%（履歴集計）です。",100.0*a/all)}));
+            titles.push(json!({"title":"お気に入りリピーター","titleKey":"data.wrapped.title.repeater","reason":format!("最上位1曲が音楽再生時間の{:.1}%（履歴集計）です。",100.0*a/all),"reasonKey":"data.wrapped.title.repeater_reason","reasonParams":{"percent":format!("{:.1}",100.0*a/all)}}));
         }
     }
     let previous = if year > 1970 {

@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
+import {currentLocale,type Params} from './i18n';
 
 export interface Profile { id: string; name: string }
-export interface Job { id: string; phase:'running'|'done'|'cancelled'|'error'; done:number; total:number; label:string; error?:string; result?:any }
+export interface Job { id: string; phase:'running'|'done'|'cancelled'|'error'; done:number; total:number; label:string; labelKey?:string; labelParams?:Params; error?:string; errorKey?:string; errorParams?:Params; result?:any }
 /** The frontend never receives ZIP paths or filesystem permissions. */
 export const profiles = () => invoke<Profile[]>('profiles');
 export const createProfile = (name:string) => invoke<Profile>('create_profile',{name});
-export const pickAndImport = (id:string) => invoke<string|null>('pick_and_import',{id});
+export const pickAndImport = (id:string) => invoke<string|null>('pick_and_import',{id,locale:currentLocale().code});
 export const status = (job:string) => invoke<Job>('job_status',{job});
 export const cancel = (job:string) => invoke<void>('cancel_job',{job});
 export const query = (id:string,view:string,opts:Record<string,unknown>={}) => invoke<any>('query',{id,view,opts});
@@ -16,7 +17,7 @@ export interface ArtworkKey { track?:string|null; album?:string|null; artist?:st
 export interface ArtworkItem { key:ArtworkKey; source:'track'|'album'|null; data:string|null }
 /** Images are local, bounded, sanitized PNG data URLs, never external URLs or file paths. */
 export const artworkLookup = (id:string,keys:ArtworkKey[]) => invoke<{items:ArtworkItem[]}>('artwork_lookup',{id,keys});
-export const pickArtwork = (id:string,key:ArtworkKey) => invoke<Omit<ArtworkItem,'key'>|null>('pick_artwork',{id,key});
+export const pickArtwork = (id:string,key:ArtworkKey) => invoke<Omit<ArtworkItem,'key'>|null>('pick_artwork',{id,key,locale:currentLocale().code});
 export const removeArtwork = (id:string,key:ArtworkKey) => invoke<void>('remove_artwork',{id,key});
 export interface OnlineArtworkPause {
   provider:'musicbrainz'|'coverart';
@@ -38,8 +39,8 @@ export const onlineArtworkCached = (id:string,keys:ArtworkKey[]) => invoke<{item
 
 /** User-click only; backend accepts a canonical Spotify track/artist/album URI. */
 export const openEntity=(uri:string)=>invoke<void>('open_entity',{uri});
-export const pickAndRefreshWrapped=(id:string)=>invoke<string|null>('pick_and_refresh_wrapped',{id});
-export const pickAndRefreshTechnical=(id:string)=>invoke<string|null>('pick_and_refresh_technical',{id});
+export const pickAndRefreshWrapped=(id:string)=>invoke<string|null>('pick_and_refresh_wrapped',{id,locale:currentLocale().code});
+export const pickAndRefreshTechnical=(id:string)=>invoke<string|null>('pick_and_refresh_technical',{id,locale:currentLocale().code});
 export const putWrappedNote=(id:string,year:number,category:string,rank:number,label:string,uri?:string,note?:string)=>invoke<void>('put_wrapped_note',{id,year,category,rank,label,uri:uri??null,note:note??null});
 export const removeWrappedNote=(id:string,year:number,category:string,rank:number)=>invoke<void>('remove_wrapped_note',{id,year,category,rank});
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {locale,message as messageKey,setLanguage,languageOptions} from "./i18n";
+
   import {onMount} from 'svelte';
   import Icon from './Icon.svelte';
   import ArtworkSource from './ArtworkSource.svelte';
@@ -16,6 +18,7 @@
   export let onUpdated:()=>void;
   let dialog:HTMLDialogElement;
   let scopes=scopeKeys(identity);
+  $: scopes=$locale.read(scopeKeys(identity));
   let selected=0;
   let images:(ArtworkItem|undefined)[]=[];
   let busy=false;
@@ -30,7 +33,7 @@
   $: shownLocal=artworkData(displayLocal?.data);
   $: shownAuto=onlineEnabled?onlineImage(displayOnline):undefined;
   $: shown=shownLocal||shownAuto;
-  $: shownLabel=shownLocal?sourceLabel(displayLocal?.source):shownAuto?'代表ジャケット':statusLabel(displayOnline,Boolean(onlineAlbumKey(identity)),onlineEnabled,onlineBusy);
+  $: shownLabel=shownLocal?sourceLabel(displayLocal?.source):shownAuto?$locale.t("ui.artwork.009"):statusLabel(displayOnline,Boolean(onlineAlbumKey(identity)),onlineEnabled,onlineBusy);
   $: canRemove=!!active&&current?.source===active.scope&&!!preview;
   onMount(()=>{
     dialog.showModal();
@@ -41,7 +44,7 @@
     try{
       const result=await artworkLookup(profileId,scopes.map(s=>s.key));
       if(alive)images=result.items;
-    }catch{if(alive){error=true;message='画像の確認に失敗しました。再読み込みしてください。';}}
+    }catch{if(alive){error=true;message=messageKey("ui.artwork-dialog.001");}}
     finally{if(alive)loading=false;}
   }
   function switchScope(index:number){selected=index;message='';error=false;}
@@ -52,12 +55,12 @@
     try{
       const value=await pickArtwork(profileId,scope.key);
       if(!alive)return;
-      if(value===null){message='画像の選択を取り消しました。';return;}
+      if(value===null){message=messageKey("ui.artwork-dialog.002");return;}
       if(!artworkData(value.data)||value.source!==scope.scope)throw new Error('Invalid image');
       const updated=[...images];updated[index]={key:scope.key,...value};images=updated;
-      message='画像を保存しました。';
+      message=messageKey("ui.artwork-dialog.003");
       onUpdated();
-    }catch{if(alive){error=true;message='画像を保存できませんでした。対応する画像形式・サイズと識別情報を確認してください。既存の画像はそのままです。';}}
+    }catch{if(alive){error=true;message=messageKey("ui.artwork-dialog.004");}}
     finally{if(alive)busy=false;}
   }
   async function remove(){
@@ -68,56 +71,56 @@
       await removeArtwork(profileId,scope.key);
       if(!alive)return;
       const updated=[...images];updated[index]={key:scope.key,source:null,data:null};images=updated;
-      message='選択した範囲の画像を解除しました。';
+      message=messageKey("ui.artwork-dialog.005");
       onUpdated();
-    }catch{if(alive){error=true;message='画像を解除できませんでした。再試行してください。';}}
+    }catch{if(alive){error=true;message=messageKey("ui.artwork-dialog.006");}}
     finally{if(alive)busy=false;}
   }
   function dismiss(){if(!busy)dialog.close();}
 </script>
 <dialog class="art-dialog" bind:this={dialog} aria-labelledby="art-dialog-title" onclose={onClose} oncancel={e=>{if(busy)e.preventDefault();}}>
-  <div class="art-dialog-head"><div><span class="eyebrow">ARTWORK / ジャケット画像</span><h2 id="art-dialog-title">画像の詳細</h2><p class="subtle">{title}</p></div><button type="button" class="icon-button" aria-label="画像の詳細を閉じる" disabled={busy} onclick={dismiss}><Icon name="close" size={19}/></button></div>
+  <div class="art-dialog-head"><div><span class="eyebrow">{$locale.t("ui.artwork-dialog.007")}</span><h2 id="art-dialog-title">{$locale.t("ui.artwork-dialog.008")}</h2><p class="subtle">{title}</p></div><button type="button" class="icon-button" aria-label={$locale.t("ui.artwork-dialog.009")} disabled={busy} onclick={dismiss}><Icon name="close" size={19}/></button></div>
   <div class="art-dialog-body">
     <div class="art-preview-row">
-      <div class="art-preview">{#if shown}<img src={shown} alt={title+' の'+shownLabel}/>{:else}<Icon name="music" size={45}/><span>{shownLabel}</span>{/if}</div>
+      <div class="art-preview">{#if shown}<img src={shown} alt={title+$locale.t("ui.artwork-dialog.010")+shownLabel}/>{:else}<Icon name="music" size={45}/><span>{shownLabel}</span>{/if}</div>
       <div class="art-preview-copy"><h3>{shownLabel}</h3>
-        {#if shownLocal}<p>手動で保存した画像を優先表示しています。</p>
-        {:else if shownAuto}<p>MusicBrainz / Cover Art Archive の代表ジャケットです。聴取した版と異なる場合があります。</p><ArtworkSource mbid={displayOnline?.mbid} {title} {onError}/>
-        {:else}<p>{onlineEnabled?'照合できない画像は表示しません。':'自動表示を有効にすると、明確な名義と盤名から代表ジャケットを照合します。'}</p>{/if}
+        {#if shownLocal}<p>{$locale.t("ui.artwork-dialog.011")}</p>
+        {:else if shownAuto}<p>{$locale.t("ui.artwork-dialog.012")}</p><ArtworkSource mbid={displayOnline?.mbid} {title} {onError}/>
+        {:else}<p>{onlineEnabled?$locale.t("ui.artwork-dialog.013"):$locale.t("ui.artwork-dialog.014")}</p>{/if}
       </div>
     </div>
     <details class="manual-art" ontoggle={e=>{if(e.currentTarget.open&&!manualLoaded)void load();}}>
-      <summary>補助設定 · 手動画像を管理</summary>
+      <summary>{$locale.t("ui.artwork-dialog.015")}</summary>
       <div class="manual-art-body">
     {#if scopes.length>1}
-      <div class="segmented wrap" role="group" aria-label="画像の適用範囲">
+      <div class="segmented wrap" role="group" aria-label={$locale.t("ui.artwork-dialog.016")}>
         {#each scopes as scope,i}<button type="button" class:chosen={selected===i} aria-pressed={selected===i} disabled={busy||loading} onclick={()=>switchScope(i)}>{scope.label}</button>{/each}
       </div>
     {/if}
     {#if active}
       <div class="art-preview-row">
         <div class="art-preview">
-          {#if preview}<img src={preview} alt={title+' の'+sourceLabel(current?.source)}/>{:else}<Icon name="music" size={50}/><span>画像なし</span>{/if}
+          {#if preview}<img src={preview} alt={$locale.read((title+$locale.t("ui.artwork-dialog.010")+sourceLabel(current?.source)))}/>{:else}<Icon name="music" size={50}/><span>{$locale.t("ui.artwork.006")}</span>{/if}
         </div>
         <div class="art-preview-copy">
           <h3>{active.label}</h3>
-          {#if active.scope==='track'}<p>この曲だけに適用し、アルバム画像より優先されます。</p>
-          {:else}<p>このアルバム識別情報に一致する記録に共有されます。同名の別盤を区別したい場合は曲個別を使ってください。</p>{/if}
-          <p class="subtle">端末内のファイルのみ。元画像は変更されません。</p>
+          {#if active.scope==='track'}<p>{$locale.t("ui.artwork-dialog.017")}</p>
+          {:else}<p>{$locale.t("ui.artwork-dialog.018")}</p>{/if}
+          <p class="subtle">{$locale.t("ui.artwork-dialog.019")}</p>
         </div>
       </div>
-      {#if loading}<p class="subtle" role="status">保存画像を確認中…</p>{/if}
-      {#if error&&!current&&!busy&&!loading}<button type="button" class="outline-button compact" onclick={load}>再読み込み</button>{/if}
-      {#if message}<p class:error-text={error} class="art-message" role="status">{message}</p>{/if}
+      {#if loading}<p class="subtle" role="status">{$locale.t("ui.artwork-dialog.020")}</p>{/if}
+      {#if error&&!current&&!busy&&!loading}<button type="button" class="outline-button compact" onclick={load}>{$locale.t("ui.app.175")}</button>{/if}
+      {#if message}<p class:error-text={error} class="art-message" role="status">{$locale.text(message)}</p>{/if}
       <div class="art-dialog-actions">
-        <button type="button" class="primary-button" disabled={busy||loading} onclick={pick}><Icon name="folder" size={17}/>{busy?'処理中…':preview?'画像を差し替える':'画像を選ぶ'}</button>
-        <button type="button" class="outline-button" disabled={busy||loading||!canRemove} onclick={remove}>画像を解除</button>
+        <button type="button" class="primary-button" disabled={busy||loading} onclick={pick}><Icon name="folder" size={17}/>{busy?$locale.t("ui.artwork-dialog.021"):preview?$locale.t("ui.artwork-dialog.022"):$locale.t("ui.artwork-dialog.023")}</button>
+        <button type="button" class="outline-button" disabled={busy||loading||!canRemove} onclick={remove}>{$locale.t("ui.artwork-dialog.024")}</button>
       </div>
-    {:else}<p class="subtle">識別情報が不足しているため保存できません。</p>{/if}
+    {:else}<p class="subtle">{$locale.t("ui.artwork-dialog.025")}</p>{/if}
       </div>
     </details>
   </div>
-  <div class="art-dialog-footer"><Icon name="shield" size={16}/><span>手動画像は端末内に保存され、オンラインの照合先へ送信されません。</span></div>
+  <div class="art-dialog-footer"><Icon name="shield" size={16}/><span>{$locale.t("ui.artwork-dialog.026")}</span></div>
 </dialog>
 
 

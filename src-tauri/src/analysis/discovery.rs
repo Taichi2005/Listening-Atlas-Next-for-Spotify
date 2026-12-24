@@ -1,5 +1,5 @@
 //! Discovery never calls a catalog, and never treats a recommendation impression as a listen.
-use super::technical::{bounds, columns, failure, pagination, search, Answer};
+use super::technical::{bounds, columns, failure, localized, pagination, search, Answer};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 
@@ -121,26 +121,49 @@ fn candidates(c: &Connection, o: &Value, section: &str) -> Answer {
             src.push("推薦ログ")
         }
         let mut reasons = Vec::new();
+        let mut reason_parts = Vec::new();
         if sv {
-            reasons.push("保存済み".to_owned())
+            reasons.push("保存済み".to_owned());
+            reason_parts.push(localized::part("保存済み"))
         }
         if pl {
-            reasons.push("リストに収録".to_owned())
+            reasons.push("リストに収録".to_owned());
+            reason_parts.push(localized::part("リストに収録"))
         }
         if rec > 0 {
-            reasons.push(format!("推薦に{rec}枠・{channels}種類で掲載"))
+            let reason = format!("推薦に{rec}枠・{channels}種類で掲載");
+            reason_parts.push(localized::dynamic(
+                "data.discovery.recommendReason",
+                json!({"rec":rec,"channels":channels}),
+                &reason,
+            ));
+            reasons.push(reason)
         }
         if recent > 0 {
-            reasons.push(format!("直近30日の同アーティスト聴取{recent}件"))
+            let reason = format!("直近30日の同アーティスト聴取{recent}件");
+            reason_parts.push(localized::dynamic(
+                "data.discovery.recentReason",
+                json!({"recent":recent}),
+                &reason,
+            ));
+            reasons.push(reason)
         }
         if section == "unverified" {
-            reasons.push("URIなし履歴に同じ曲名・アーティストがあり、同一録音か不明".to_owned())
+            reasons.push("URIなし履歴に同じ曲名・アーティストがあり、同一録音か不明".to_owned());
+            reason_parts.push(localized::part(
+                "URIなし履歴に同じ曲名・アーティストがあり、同一録音か不明",
+            ))
         }
         if section == "unlabelled" {
-            reasons.push("ローカルの曲名なし（URIのみで照合）".to_owned())
+            reasons.push("ローカルの曲名なし（URIのみで照合）".to_owned());
+            reason_parts.push(localized::part("ローカルの曲名なし（URIのみで照合）"))
         }
         row["source"] = json!(src.join("・"));
         row["reason"] = json!(reasons.join(" / "));
+        row["sourceParts"] = json!(src.iter().map(|s| localized::part(s)).collect::<Vec<_>>());
+        row["sourceSeparator"] = json!(" · ");
+        row["reasonParts"] = json!(reason_parts);
+        row["reasonSeparator"] = json!(" / ");
         row["score"] = json!(r.get::<_, i64>(15).map_err(failure)?);
         row["marked"] = json!(r.get::<_, bool>(16).map_err(failure)?);
         rows.push(row);
@@ -154,7 +177,8 @@ fn candidates(c: &Connection, o: &Value, section: &str) -> Answer {
         summary("曲名なし・未記録", totals[5])
     ]);
     Ok(
-        json!({"view":"discovery","section":section,"columns":columns(DISC_COL),"rows":rows,"total":total,"offset":off,"limit":lim,"summary":sum,"note":format!("{NOTE} {RANK_NOTE} 絞り込み期間は傾向の集計だけに適用し、既記録の照合は全期間です。")}),
+        json!({"view":"discovery","section":section,"columns":columns(DISC_COL),"rows":rows,"total":total,"offset":off,"limit":lim,"summary":sum,"note":format!("{NOTE} {RANK_NOTE} 絞り込み期間は傾向の集計だけに適用し、既記録の照合は全期間です。"),
+          "noteParts":[localized::part(NOTE),localized::part(RANK_NOTE),localized::part("絞り込み期間は傾向の集計だけに適用し、既記録の照合は全期間です。")],"noteSeparator":" "}),
     )
 }
 
@@ -198,6 +222,8 @@ fn rediscovery(c: &Connection, o: &Value) -> Answer {
         row["reason"] = json!(format!(
             "主履歴に{listens}件。最後の正の再生記録から{days}日。"
         ));
+        row["reasonKey"] = json!("data.discovery.rediscoverReason");
+        row["reasonParams"] = json!({"listens":listens,"days":days});
         row["listens"] = json!(listens);
         row["days"] = json!(days);
         row["marked"] = json!(r.get::<_, bool>(8).map_err(failure)?);
@@ -270,7 +296,8 @@ fn evaluation(c: &Connection, o: &Value) -> Answer {
     let total = rows.len();
     Ok(
         json!({"view":"discovery","section":"evaluation","columns":columns(&[("method","方法"),("k","上位候補"),("hits","的中"),("precision","的中割合（0〜1）"),("eligible","候補母数"),("futureHits","検証中に聴かれた候補")]),"total":total,"offset":off,"limit":lim,
-       "rows":rows.into_iter().skip(off).take(lim).collect::<Vec<_>>(),"summary":sum,"note":format!("{details} 記録末尾の30日間を検証に分離し、境界前に掲載された推薦ログと当時のURI既記録除外だけを使用。日付のない保存・曲情報・アーティスト嗜好・照合保留は過去時点を再現できないため使いません。本番の全ルールの精度でも、未再生を低評価とみなした結果でもありません。")}),
+       "rows":rows.into_iter().skip(off).take(lim).collect::<Vec<_>>(),"summary":sum,"note":format!("{details} 記録末尾の30日間を検証に分離し、境界前に掲載された推薦ログと当時のURI既記録除外だけを使用。日付のない保存・曲情報・アーティスト嗜好・照合保留は過去時点を再現できないため使いません。本番の全ルールの精度でも、未再生を低評価とみなした結果でもありません。"),
+       "noteParts":[localized::part(&details),localized::part("記録末尾の30日間を検証に分離し、境界前に掲載された推薦ログと当時のURI既記録除外だけを使用。日付のない保存・曲情報・アーティスト嗜好・照合保留は過去時点を再現できないため使いません。本番の全ルールの精度でも、未再生を低評価とみなした結果でもありません。")],"noteSeparator":" "}),
     )
 }
 pub fn query(c: &Connection, o: &Value) -> Answer {
@@ -281,6 +308,10 @@ pub fn query(c: &Connection, o: &Value) -> Answer {
         "evaluation" => evaluation(c, o),
         _ => Err("発掘の表示区分が正しくありません。".into()),
     }
+    .map(|mut v| {
+        localized::annotate(&mut v, false);
+        v
+    })
 }
 
 #[cfg(test)]
@@ -489,5 +520,31 @@ mod tests {
         let y = query(&c, &json!({"offset":22000})).unwrap();
         assert_eq!(y["total"], 12000);
         assert!(y["rows"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn localization_leaves_recorded_names_and_identity_intact_and_labels_evidence() {
+        let c = db();
+        save(&c, 1, "未記録", "保存");
+        rec(&c, 1, DAY);
+        play(&c, Some(2), "extended", DAY, Some(10), "other", "保存");
+        let v = query(&c, &json!({})).unwrap();
+        let row = &v["rows"][0];
+        assert_eq!(row["title"], "未記録");
+        assert_eq!(row["artist"], "保存");
+        assert!(row.get("titleKey").is_none() && row.get("artistKey").is_none());
+        assert_eq!(row["uri"], id(1));
+        assert_eq!(row["score"], 6);
+        assert_eq!(row["sourceParts"][0]["key"], "data.discovery.saved");
+        assert_eq!(
+            row["reasonParts"][1]["key"],
+            "data.discovery.recommendReason"
+        );
+        assert_eq!(row["reasonParts"][1]["params"]["rec"], 1);
+        assert_eq!(row["reasonParts"][2]["params"]["recent"], 1);
+        assert_eq!(v["noteParts"][0]["key"], "data.discovery.unrecordedNote");
+        let e = query(&c, &json!({"section":"evaluation"})).unwrap();
+        assert_eq!(e["summary"][0]["valueKey"], "data.discovery.insufficient");
+        assert_eq!(e["noteParts"][0]["key"], "data.discovery.evalMinDays");
     }
 }
