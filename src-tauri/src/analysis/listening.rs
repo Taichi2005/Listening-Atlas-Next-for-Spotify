@@ -6,6 +6,8 @@ use rusqlite::{
 };
 use serde_json::{json, Map, Value};
 
+mod timeline;
+
 const BASE_NOTE: &str =
     "長期履歴があれば長期だけを使用し、通常履歴とは足し合わせません。日付は日本時間です。";
 type Out<T> = Result<T, String>;
@@ -217,6 +219,9 @@ impl Page {
     }
 }
 pub(super) fn query(c: &Connection, view: &str, o: &Value) -> Out<Value> {
+    if view == "timeline" {
+        return timeline::query(c, o);
+    }
     let p = Page::new(o)?;
     match view {
         "overview" => overview(c, o, &p),

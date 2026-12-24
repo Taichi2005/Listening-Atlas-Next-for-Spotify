@@ -4,6 +4,7 @@ export interface Row { [key: string]: unknown }
 export interface Column { key: string; label: string; format?: string }
 export interface Summary { label: string; value: Cell; unit?: string }
 export interface Result {
+  charts?: import('./technical').TechnicalChartSpec[];
   years?: number[];
   view: View; columns: Column[]; rows: Row[]; total: number;
   offset: number; limit: number; summary: Summary[]; note: string
@@ -72,4 +73,5 @@ export const views: {id: View; label: string; icon: string; desc: string; group:
   {id:'discovery', label:'発掘', icon:'discover', desc:'記録との違いや再発掘につながる候補を探す', group:'掘り下げ'},
   {id:'technical', label:'技術データ', icon:'technical', desc:'観測できた再生環境・接続・技術情報を確認', group:'掘り下げ'}
 ];
+
 

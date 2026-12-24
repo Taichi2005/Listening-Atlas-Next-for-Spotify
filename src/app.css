@@ -328,3 +328,73 @@ button.art-thumb:hover{border-color:var(--accent);}
 .art-pause-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:2px;}
 @media(max-width:480px){.art-pause{padding:9px;gap:5px}.art-network-status{gap:5px 9px}}
 
+
+/* 0.3 timeline: chart and rail are separate scopes, with native controls below. */
+.timeline-summary-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px;padding:0 3px;}
+.timeline-summary-head strong{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.timeline-panel{margin-bottom:18px;}
+.timeline-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.timeline-title h2{font-size:20px;margin:4px 0;}
+.timeline-tools{display:flex;gap:6px;flex-wrap:wrap;}
+.timeline-plot{height:265px;width:100%;min-width:0;}
+.timeline-plot-wrap{min-width:0;}
+.timeline-rule{display:flex;align-items:flex-start;gap:6px;margin:1px 0 12px;color:var(--muted);font-size:11px;line-height:1.6;}
+.timeline-rule svg{flex:none;margin-top:1px;color:var(--accent-text);}
+.timeline-rail{margin-top:8px;border:1px solid var(--border);background:var(--surface-muted);border-radius:10px;padding:9px 12px;}
+.rail-label,.rail-dates{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted);}
+.rail-label strong{font-size:12px;color:var(--ink);}
+.rail-chart{height:92px;width:100%;min-width:0;}
+.rail-dates{font-variant-numeric:tabular-nums;}
+.timeline-range-form,.timeline-quick{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px;}
+.timeline-range-form input[type=date]{width:142px;max-width:100%;}
+.timeline-range-form .filter-group{gap:6px;}
+.timeline-range-form select{max-width:175px;}
+.timeline-quick{margin-top:8px;}
+.timeline-drill{margin-left:auto;}
+.timeline-loading{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);min-height:24px;padding:5px 0;}
+.timeline-loading .spinner{width:15px;height:15px;flex:none;}
+.timeline-coverage{margin-top:12px;}
+.timeline-table,.tech-value-table{max-height:465px;}
+.timeline-table thead,.tech-value-table thead{position:sticky;top:0;z-index:1;}
+.timeline-table td:nth-child(2){white-space:nowrap;}
+.exact-ms{display:block;color:var(--faint);font-size:10px;font-weight:400;}
+.technical-charts{margin-bottom:18px;min-width:0;}
+.tech-heading{margin-bottom:12px;}
+.tech-heading h2{font-size:19px;margin:4px 0;}
+.technical-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);}
+.tech-chart-card{padding:16px;min-width:0;}
+.tech-chart-card .chart-head{margin-bottom:3px;}
+.technical-plot{height:253px;min-width:0;width:100%;}
+.tech-chart-note{margin:8px 0 10px;}
+.tech-values{border-top:1px solid var(--border);padding-top:10px;margin-top:10px;color:var(--muted);font-size:12px;}
+.tech-values summary{cursor:pointer;font-weight:650;}
+.tech-value-table{margin-top:10px;}
+.tech-value-table table{min-width:620px;}
+.history-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--border);padding-top:10px;margin-top:10px;}
+.track-actions{display:flex;align-items:center;gap:3px;flex-wrap:wrap;}
+td.action-cell .track-actions{flex-direction:column;align-items:flex-start;gap:2px;min-width:118px;}
+.import-summary{border-top:1px solid var(--border);padding-top:11px;margin-top:12px;}
+.import-summary>strong{font-size:13px;}
+.import-counts{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0;}
+@media(min-width:1660px){.technical-chart-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:980px){.technical-chart-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+  .sidebar nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible;}
+  .nav-group{display:contents;}
+  .nav-link{min-width:0;justify-content:center;flex-direction:column;gap:4px;line-height:1.25;text-align:center;font-size:11px;white-space:normal;padding:7px 3px;min-height:54px;}
+  .timeline-plot{height:230px;}
+  .timeline-range-form input[type=date]{width:128px;}
+  .timeline-drill{margin-left:0;}
+  .technical-plot{height:220px;}
+}
+@media(max-width:480px){
+  .rail-chart{height:77px;}
+  .timeline-plot{height:208px;}
+  .timeline-range-form{gap:7px;}
+  .timeline-range-form .filter-group label{font-size:10px;}
+  .timeline-range-form input[type=date]{width:123px;}
+  .timeline-summary-head strong{font-size:11px;}
+  .timeline-title h2{font-size:18px;}
+  .technical-plot{height:205px;}
+}
+

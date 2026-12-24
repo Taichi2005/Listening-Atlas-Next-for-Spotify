@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 mod artwork_keys;
+mod coverage;
 mod discovery;
 mod listening;
 mod technical;
@@ -13,8 +14,9 @@ pub fn query(c: &Connection, view: &str, opts: &Value) -> Result<Value, String> 
     }
     let mut result = match view {
         "technical" => technical::query(c, opts),
+        "coverage" => coverage::query(c, opts),
         "discovery" => discovery::query(c, opts),
-        "overview" | "history" | "rankings" | "library" | "playlists" | "wrapped" => {
+        "timeline" | "overview" | "history" | "rankings" | "library" | "playlists" | "wrapped" => {
             listening::query(c, view, opts)
         }
         _ => Err("対応していない分析画面です。".into()),

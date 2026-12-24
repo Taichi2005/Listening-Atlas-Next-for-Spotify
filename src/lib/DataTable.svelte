@@ -14,7 +14,7 @@
   export let onlineBusy=false;
   export let onArtwork:((row:Row,trigger:HTMLElement)=>void)|undefined=undefined;
   export let onError: (message: string) => void = () => {};
-  export let onFind: ((title:string)=>void) | undefined = undefined;
+  export let onFind: ((row:Row)=>void) | undefined = undefined;
   export let selectList: ((id: number) => void) | undefined = undefined;
   $: display = columns.filter(c => !['markKey','marked','key','listId'].includes(c.key));
   $: numeric = new Set(display.filter(c=>c.format!=='boolean'&&rows.some(r=>typeof r[c.key]==='number')).map(c=>c.key));
@@ -48,6 +48,7 @@
     </tbody>
   </table>
 </div>
+
 
 
 

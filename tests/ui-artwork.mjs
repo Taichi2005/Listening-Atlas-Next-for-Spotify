@@ -67,6 +67,13 @@ function mock(pictures){
       case 'remove_artwork':delete db[id][token(key)];return null;
       case 'open_track':return null;
       case 'query':{
+        if(view==='coverage')return {from:'2025-01-01',to:'2025-12-31'};
+        if(view==='timeline'){
+
+          const domain={from:'2025-01-01',to:'2025-12-31'};
+          const rail=Array.from({length:12},(_,i)=>{const key='2025-'+String(i+1).padStart(2,'0');const to=new Date(Date.UTC(2025,i+1,0)).toISOString().slice(0,10);return {key,from:key+'-01',to,ms:i===3?null:2400000+(i*456789)%5100000,plays:39+i*15,events:40+i*16,zero:0,missing:i===3?1:0,status:i===3?'unknown':'known'};});
+          return {view:'timeline',domain,coverage:domain,range:domain,grain:'month',rail,rows:rail,summary:[{label:'再生時間',value:126540000,unit:'ms'},{label:'再生回数',value:2468,unit:'回'},{label:'再生した日',value:127,unit:'日'}],columns:[],note:'合成データのみ。欠測値はゼロと区別しています。'};
+        }
         let output=rows,columns=basic;
         if(view==='overview'){output=[{month:'2025-01',ms:1800000}];columns=[{key:'month',label:'月'},{key:'ms',label:'再生時間',format:'duration'}];}
         if(view==='rankings'&&opts.group!=='album'){output=many;columns=[{key:'rank',label:'順位'},...basic];output=output.map((r,i)=>({...r,rank:i+1}));}
@@ -186,6 +193,7 @@ try{
   await context.close();
   console.log('PASS artwork: 7 target modes × 5 widths × 2 themes; batch <=16, track/album fallback, replace/remove, invalid/cancel, direct album, delayed profile isolation, keyboard modal and profile focus; no external requests or page errors.');
 }finally{await browser.close();}
+
 
 
 

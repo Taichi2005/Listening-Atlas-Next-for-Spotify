@@ -12,7 +12,7 @@
   export let onArtwork:((row:Row,trigger:HTMLElement)=>void)|undefined=undefined;
   export let pending: string[] = [];
   export let onMark: (key: string, value: boolean) => void;
-  export let onFind: ((title:string)=>void) | undefined = undefined;
+  export let onFind: ((row:Row)=>void) | undefined = undefined;
   export let onError: (message: string) => void;
 </script>
 <div class="candidate-grid">
@@ -36,6 +36,7 @@
     </article>
   {/each}
 </div>
+
 
 
 

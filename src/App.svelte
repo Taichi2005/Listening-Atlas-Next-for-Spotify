@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { profiles, createProfile, pickAndImport, status, cancel, query, mark, artworkLookup, onlineArtworkEnabled, setOnlineArtwork, onlineArtworkLookup, cancelOnlineArtwork, onlineArtworkPause, onlineArtworkResume, onlineArtworkCached, type OnlineArtworkPause, type OnlineArtworkItem, type ArtworkKey, type Profile, type Job } from './lib/bridge';
-  import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number, titleText } from './lib/model';
+  import { views, type View, type Result, type Theme, type Row, validDate, daysBefore, jstDate, number, titleText, trackId } from './lib/model';
   import Icon from './lib/Icon.svelte';
   import Sidebar from './lib/Sidebar.svelte';
   import Empty from './lib/Empty.svelte';
   import Stats from './lib/Stats.svelte';
   import DataTable from './lib/DataTable.svelte';
-  import TrendChart from './lib/TrendChart.svelte';
+  import TimelineExplorer from './lib/TimelineExplorer.svelte';
+  import TechnicalCharts from './lib/TechnicalCharts.svelte';
+  import ImportResultSummary from './lib/ImportResultSummary.svelte';
+  import {dayEpoch,epochDay,DAY} from './lib/timeline';
   import DiscoveryCards from './lib/DiscoveryCards.svelte';
   import ArtworkDialog from './lib/ArtworkDialog.svelte';
   import ArtworkNetworkSettings from './lib/ArtworkNetworkSettings.svelte';
@@ -23,6 +26,7 @@
   let newName = $state('');
   let createInput = $state<HTMLInputElement>();
   let createTrigger = $state<HTMLButtonElement>();
+  let importTrigger = $state<HTMLButtonElement>();
   let view = $state<View>('overview');
   let result = $state<Result | null>(null);
   let loading = $state(false);
@@ -35,6 +39,21 @@
   let from = $state('');
   let to = $state('');
   let preset = $state('all');
+  let listeningPeriod={from:'',to:'',preset:'all'};
+  let technicalPeriod={from:'',to:'',preset:'all'};
+  let coverage=$state<{from:string|null;to:string|null}|null>(null);
+  let coverageLoading=$state(false);
+  let coverageError=$state(false);
+  let coverageSeq=0;
+  let coverageScope=$derived<'technical'|'listening'>(view==='technical'?'technical':'listening');
+  let historyUri=$state('');
+  let historyLabel=$state('');
+  let historyOrigin=$state<{
+    view:View;offset:number;search:string;q:string;from:string;to:string;preset:string;media:string;
+    group:string;metric:string;sort:string;listId:number|undefined;year:string;historyUri:string;historyLabel:string;
+    playlistReturn:{offset:number;search:string;q:string}|null;
+  }|null>(null);
+  let playlistReturn=$state<{offset:number;search:string;q:string}|null>(null);
   let media = $state('');
   let group = $state('track');
   let metric = $state('plays');
@@ -44,6 +63,7 @@
   let listId = $state<number | undefined>(undefined);
   let techSection = $state('metrics');
   let techMetric = $state('bitrate_bps');
+  let techGrain = $state('month');
   let discoverySection = $state('new');
   let job = $state<Job | null>(null);
   let jobId = $state('');
@@ -100,8 +120,9 @@
   let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage&&!widePaused?8:pageSize);
   let showArtwork = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection==='unverified'&&Boolean(result?.rows.some(rowArtworkKey))));
   let isCards = $derived(view==='discovery'&&['new','unlabelled','rediscovery'].includes(discoverySection));
-  let hasChart = $derived(view==='overview'||(view==='technical'&&techSection==='series'));
+  let hasChart = $derived(view==='technical'&&Boolean(result?.charts?.length));
   let requestSeq=0;
+  let shownQuery:{id:string;view:View;signature:string}|null=null;
   let disposed=false;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -111,9 +132,11 @@
     ['wifi_bps','Wi-Fi 希望ビットレート'],
     ['cellular_bps','モバイル回線 希望ビットレート'],
     ['selected_wifi_bps','選択 Wi-Fi 設定'],
-    ['selected_cellular_bps','選択モバイル回線設定']
+    ['selected_cellular_bps','選択モバイル回線設定'],
+    ['cdn_bytes','CDN取得量'],['cache_bytes','キャッシュ取得量'],['ap_bytes','AP取得量'],
+    ['transfer_ms','転送時間'],['resolve_ms','名前解決時間'],['stutter','途切れ'],['playback_error','再生エラー'],['fatal','重大エラー'],['retry','再試行']
   ];
-  const techSections=[['metrics','指標'],['series','月ごとの推移'],['network','回線'],['routes','出力経路'],['devices','デバイス']];
+  const techSections=[['metrics','指標'],['series','時間推移'],['network','回線'],['routes','出力経路'],['devices','デバイス'],['quality','遅延・エラー']];
   const discoverySections=[['new','未記録候補'],['unlabelled','曲名なし'],['rediscovery','再発掘'],['unverified','照合保留'],['evaluation','評価の目安']];
   const themeChoices: {value: Theme;icon: string;label: string}[] = [
     {value:'system',icon:'system',label:'システムに合わせる'},
@@ -142,19 +165,19 @@
     const update=(e:MediaQueryListEvent)=>systemDark=e.matches;
     m.addEventListener('change',update);
     void loadProfiles();
-    return ()=>{disposed=true;requestSeq++;artRequest++;prefRequest++;clearOnlineView();clearTimeout(pollTimer);m.removeEventListener('change',update);};
+    return ()=>{disposed=true;requestSeq++;coverageSeq++;artRequest++;prefRequest++;clearOnlineView();clearTimeout(pollTimer);m.removeEventListener('change',update);};
   });
   $effect(()=>{
     const d=dark; document.documentElement.dataset.theme=d?'dark':'light';
   });
   $effect(()=>{
     const entered=search;
-    const t=setTimeout(()=>{q=entered.trim();offset=0;},240);
+    const t=setTimeout(()=>{const value=entered.trim();if(q!==value){q=value;offset=0;}},240);
     return ()=>clearTimeout(t);
   });
   $effect(()=>{
     const id=profileId,v=view,version=refreshId;
-    if(!id){requestSeq++;result=null;loading=false;queryError='';return;}
+    if(!id||v==='overview'){requestSeq++;result=null;loading=false;queryError='';return;}
     const opts:Record<string,unknown>={offset,limit:displayLimit};
     if(temporal){
       if(dateError){requestSeq++;result=null;loading=false;queryError='';return;}
@@ -162,13 +185,29 @@
     }
     if(searchable&&q)opts.q=q;
     if(v==='rankings'){opts.group=group;opts.metric=metric;}
-    if(v==='history')opts.sort=sort;
+    if(v==='history'){opts.sort=sort;if(historyUri)opts.uri=historyUri;}
     if(v==='wrapped'&&year)opts.year=Number(year);
     if(v==='playlists'&&listId!==undefined)opts.listId=listId;
-    if(v==='technical'){opts.section=techSection;if(techSection==='series')opts.metric=techMetric;}
+    if(v==='technical'){opts.section=techSection;opts.grain=techGrain;if(techSection==='series')opts.metric=techMetric;}
     if(v==='discovery')opts.section=discoverySection;
-    void refresh(id,v,opts,version);
+    untrack(()=>{void refresh(id,v,opts,version);});
   });
+  $effect(()=>{
+    const id=profileId,scope=coverageScope,kind=scope==='listening'?media:'',revision=refreshId;
+    void loadCoverage(id,scope,kind,revision);
+  });
+  async function loadCoverage(id:string,scope:'listening'|'technical',kind:string,_revision:number){
+    const seq=++coverageSeq;coverage=null;coverageLoading=!!id;coverageError=false;
+    if(!id)return;
+    try{
+      const result=await query(id,'coverage',{scope,...(kind?{media:kind}:{})});
+      if(disposed||seq!==coverageSeq)return;
+      if(!result||(result.to!==null&&typeof result.to!=='string')||(result.from!==null&&typeof result.from!=='string'))throw new Error('Invalid coverage');
+      coverage={from:result.from,to:result.to};
+      if(preset==='end30'||preset==='end90'){if(coverage.to&&validDate(coverage.to))applyEndPeriod(preset);else{preset='all';from='';to='';offset=0;}}
+    }catch{if(!disposed&&seq===coverageSeq)coverageError=true;}
+    finally{if(!disposed&&seq===coverageSeq)coverageLoading=false;}
+  }
   $effect(()=>{
     const id=profileId,owner=resultOwner,version=artworkEpoch,rows=result?.rows;
     const keys=(showArtwork||isCards)&&owner===id&&rows
@@ -440,12 +479,15 @@
   }
   async function refresh(id:string,v:View,opts:Record<string,unknown>,_version:number) {
     const seq=++requestSeq;
-    loading=true;queryError='';result=null;resultOwner='';artRequest++;artworks={};manualReady=false;clearOnlineView();
+    const signature=JSON.stringify({...opts,offset:0});
+    const keep=v==='technical'&&resultOwner===id&&result?.view===v&&shownQuery?.id===id&&shownQuery.view===v&&shownQuery.signature===signature;
+    loading=true;queryError='';
+    if(!keep){result=null;resultOwner='';artRequest++;artworks={};manualReady=false;clearOnlineView();}
     try{
       const response=await query(id,v,opts);
       if(seq!==requestSeq||disposed)return;
       if(!response||!Array.isArray(response.rows)||!Array.isArray(response.columns))throw new Error('Invalid response');
-      resultOwner=id;result=response as Result;
+      shownQuery={id,view:v,signature};resultOwner=id;result=response as Result;
       if(v==='wrapped' && Array.isArray(response.years))wrappedYears=response.years;
       if(response.total>0 && opts.offset && response.rows.length===0){offset=0;}
     }catch{if(seq===requestSeq&&!disposed)queryError='集計できませんでした。データまたは条件を確認して再試行してください。';}
@@ -453,6 +495,12 @@
   }
   function navigate(next:View){
     if(next===view)return;
+    if(view==='technical'||next==='technical'){
+      if(view==='technical'){technicalPeriod={from,to,preset};({from,to,preset}=listeningPeriod);}
+      else{listeningPeriod={from,to,preset};({from,to,preset}=technicalPeriod);}
+    }
+    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
+    window.scrollTo({top:0,left:0,behavior:'instant'});
     artRequest++;artworks={};manualReady=false;clearOnlineView();retryGranted=null;artDialog=null;
     view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
   }
@@ -460,6 +508,8 @@
     if(busyImport)return;
     artRequest++;artworks={};manualReady=false;clearOnlineView();clearImageCache(id);widePaused=false;resultOwner='';artDialog=null;
     prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
+    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
+    from='';to='';preset='all';media='';listeningPeriod={from:'',to:'',preset:'all'};technicalPeriod={from:'',to:'',preset:'all'};
     profileId=id;offset=0;search='';q='';listId=undefined;year='';wrappedYears=[];statusMessage='';
   }
   async function showCreate(){
@@ -476,6 +526,7 @@
     try{
       const p=await createProfile(newName.trim());profileList=[...profileList,p];changeProfile(p.id);creating=false;
       statusMessage='プロファイルを作成しました。ZIPを取り込んでください。';
+      await tick();importTrigger?.focus();
     }catch{statusMessage='プロファイルを作成できませんでした。別の名前を試してください。';}
     finally{createBusy=false;}
   }
@@ -485,9 +536,12 @@
     if(p==='30'){from=daysBefore(29);to=jstDate();}
     if(p==='90'){from=daysBefore(89);to=jstDate();}
     if(p==='year'){from=jstDate().slice(0,4)+'-01-01';to=jstDate();}
+    if(p==='end30'||p==='end90')applyEndPeriod(p);
   }
+  function applyEndPeriod(p:string){if(!coverage?.to||!validDate(coverage.to))return;to=coverage.to;from=epochDay(dayEpoch(to)-((p==='end30'?30:90)-1)*DAY);offset=0;}
   function dateChange(){preset='custom';offset=0;}
-  function selectList(id:number){listId=id;offset=0;search='';q='';}
+  function selectList(id:number){playlistReturn={offset,search,q};listId=id;offset=0;search='';q='';window.scrollTo({top:0,behavior:'instant'});}
+  function backToLists(){const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;window.scrollTo({top:0,behavior:'instant'});}
   async function startImport(){
     if(!profileId||busyImport)return;
     picking=true;statusMessage='';job=null;jobId='';
@@ -529,7 +583,23 @@
     finally{pendingMarks=pendingMarks.filter(k=>k!==key);}
   }
   const onError=(message:string)=>{statusMessage=message;};
-  function findLocal(title:string){navigate('history');search=title;q=title;offset=0;}
+  function clearHistoryJump(){historyUri='';historyLabel='';historyOrigin=null;search='';q='';offset=0;}
+  function findLocal(row:Row){
+    const origin={view,offset,search,q,from,to,preset,media,group,metric,sort,listId,year,historyUri,historyLabel,playlistReturn};
+    const id=trackId({uri:row.uri}),name=titleText(row);
+    navigate('history');historyOrigin=origin;
+    from='';to='';preset='all';media='';sort='newest';offset=0;
+    historyUri=id?'spotify:track:'+id:'';
+    search=id?'':name;q=search;
+    historyLabel=id?name+'（曲ID完全一致）':name+'（名称検索・同名別曲を含む）';
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  function returnHistory(){
+    const previous=historyOrigin;if(!previous)return;
+    navigate(previous.view);offset=previous.offset;search=previous.search;q=previous.q;from=previous.from;to=previous.to;preset=previous.preset;media=previous.media;
+    group=previous.group;metric=previous.metric;sort=previous.sort;listId=previous.listId;year=previous.year;historyUri=previous.historyUri;historyLabel=previous.historyLabel;playlistReturn=previous.playlistReturn;
+    historyOrigin=null;window.scrollTo({top:0,behavior:'instant'});
+  }
 </script>
 
 <svelte:head><title>Listening Atlas Next</title><meta name="description" content="ローカルの聴取記録を見渡す音楽分析アプリ"/></svelte:head>
@@ -553,7 +623,7 @@
           </select>
           <button bind:this={createTrigger} aria-label="新しいプロファイル" title="新しいプロファイル" class="icon-button" aria-expanded={creating} disabled={busyImport||profilesLoading} onclick={showCreate}><Icon name="plus" size={19}/></button>
         </div>
-        <button class="primary-button" disabled={!profileId||busyImport} onclick={startImport}><Icon name="import" size={18}/><span>{picking?'選択中…':'ZIPを取り込む'}</span></button>
+        <button bind:this={importTrigger} class="primary-button" disabled={!profileId||busyImport} onclick={startImport}><Icon name="import" size={18}/><span>{picking?'選択中…':'ZIPを取り込む'}</span></button>
       </div>
     </header>
     <main id="main" tabindex="-1">
@@ -578,6 +648,7 @@
             {#if job && job.total>0}<progress max={job.total} value={Math.min(job.done,job.total)} aria-label="取り込み進捗"></progress><p class="subtle">{number(job.done)} / {number(job.total)}</p>
             {:else}<progress aria-label="取り込み進捗"></progress>{/if}
           {/if}
+          {#if job?.phase==='done'&&job.result}<ImportResultSummary result={job.result}/>{/if}
           {#if job?.phase==='error'}<p class="error-text">{job.error||'取り込みに失敗しました。'}</p>{/if}
         </section>
       {/if}
@@ -605,9 +676,10 @@
         <section class="filter-panel" aria-label="表示条件">
           {#if temporal}
             <div class="filter-line">
-              <div class="filter-group"><span class="filter-label">期間（JST）</span><div class="segmented" role="group" aria-label="期間">
-                {#each [['all','全期間'],['30','30日'],['90','90日'],['year','今年']] as p}<button class:chosen={preset===p[0]} aria-pressed={preset===p[0]} onclick={()=>changePeriod(p[0])}>{p[1]}</button>{/each}
-              </div></div>
+              <div class="filter-group"><span class="filter-label">{view==='technical'?'技術期間（JST）':'聴取期間（JST）'}</span><div class="segmented wrap" role="group" aria-label="期間">
+                {#each [['all','全期間'],['30','30日'],['90','90日'],['year','今年']] as p}<button class:chosen={preset===p[0]} aria-pressed={preset===p[0]} onclick={()=>changePeriod(p[0])} title={p[0]==='30'||p[0]==='90'?'今日を含む過去'+p[0]+'日':p[1]}>{p[1]}</button>{/each}
+              </div><span class="subtle">30日・90日＝今日基準</span></div>
+              <div class="filter-group"><span class="filter-label">記録末尾基準</span><div class="segmented wrap" role="group" aria-label="記録末尾基準">{#each [['end30','末尾30日'],['end90','末尾90日']] as p}<button disabled={coverageLoading||!coverage?.to} class:chosen={preset===p[0]} aria-pressed={preset===p[0]} onclick={()=>changePeriod(p[0])}>{p[1]}</button>{/each}</div><span class="subtle">{coverageLoading?'確認中…':coverage?.to?'最終記録 '+coverage.to:coverageError?'確認できません':'記録なし'}</span></div>
               <div class="filter-group date-group"><label for="date-from">開始日</label><input id="date-from" type="date" bind:value={from} onchange={dateChange}/><span class="date-tilde">〜</span><label for="date-to" class="sr-only">終了日</label><input id="date-to" type="date" bind:value={to} onchange={dateChange}/></div>
               {#if view!=='technical'}<div class="filter-group"><label for="media">種別</label><select id="media" bind:value={media} onchange={()=>offset=0}><option value="">すべて</option><option value="music">音楽</option><option value="podcast">ポッドキャスト</option><option value="audiobook">オーディオブック</option><option value="video">動画</option><option value="unknown">不明</option></select></div>{/if}
             </div>
@@ -623,10 +695,11 @@
               {:else if view==='wrapped'}
                 <div class="filter-group"><label for="year">年（JST）</label><select id="year" bind:value={year} onchange={()=>offset=0}><option value="">全年度</option>{#each wrappedYears as y}<option value={String(y)}>{y}年</option>{/each}</select></div>
               {:else if view==='playlists' && listId!==undefined}
-                <button class="outline-button" onclick={()=>{listId=undefined;offset=0;search='';q='';}}><Icon name="left" size={16}/>一覧に戻る</button><span class="chip">プレイリスト {listId}</span>
+                <button class="outline-button" onclick={backToLists}><Icon name="left" size={16}/>一覧に戻る</button><span class="chip">プレイリスト {listId}</span>
               {:else if view==='technical'}
                 <div class="filter-group"><span class="filter-label">表示内容</span><div class="segmented wrap" role="group" aria-label="技術データの分類">{#each techSections as p}<button class:chosen={techSection===p[0]} aria-pressed={techSection===p[0]} onclick={()=>{techSection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
                 {#if techSection==='series'}<div class="filter-group"><label for="tech-metric">指標</label><select id="tech-metric" bind:value={techMetric} onchange={()=>offset=0}>{#each techMetrics as p}<option value={p[0]}>{p[1]}</option>{/each}</select></div>{/if}
+                {#if techSection==='series'||techSection==='quality'}<div class="filter-group"><label for="tech-grain">技術粒度</label><select id="tech-grain" bind:value={techGrain} onchange={()=>offset=0}><option value="day">日別</option><option value="week">週別</option><option value="month">月別</option></select></div>{/if}
               {:else if view==='discovery'}
                 <div class="filter-group"><span class="filter-label">候補の分類</span><div class="segmented wrap" role="group" aria-label="発掘の分類">{#each discoverySections as p}<button class:chosen={discoverySection===p[0]} aria-pressed={discoverySection===p[0]} onclick={()=>{discoverySection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
               {/if}
@@ -635,27 +708,32 @@
               {/if}
             </div>
           {/if}
+          {#if view==='history'&&historyLabel}<div class="history-jump" role="status"><span class="chip">{historyLabel} · 全期間で開始</span><button class="text-button compact" onclick={clearHistoryJump}>絞り込み解除</button>{#if historyOrigin}<button class="outline-button compact" onclick={returnHistory}><Icon name="left" size={15}/>元の画面・条件へ</button>{/if}</div>{/if}
         </section>
         {#if dateError && temporal}
           <div class="panel"><Empty icon="info" title="期間を確認してください" text={dateError}/></div>
-        {:else if loading}
+        {:else if view==='overview'}
+          <TimelineExplorer {profileId} {from} {to} {media} {dark} {refreshId}/>
+        {:else if loading&&!(view==='technical'&&result)}
           <div class="panel loading-panel" role="status"><span class="spinner"></span>ローカルデータを集計しています…</div>
-        {:else if queryError}
+        {:else if queryError&&!(view==='technical'&&result)}
           <div class="panel"><Empty icon="info" title="集計できませんでした" text={queryError}><button class="outline-button" onclick={()=>refreshId++}><Icon name="refresh" size={17}/>再試行</button></Empty></div>
         {:else if result}
+          {#if loading}<div class="timeline-loading" role="status"><span class="spinner"></span>明細ページを更新中 · 現在は直前の確定結果</div>{/if}
+          {#if queryError}<div class="notice" role="alert"><Icon name="info" size={16}/><span>{queryError} 現在は直前の確定結果です。</span><button class="outline-button compact" onclick={()=>refreshId++}>再試行</button></div>{/if}
           <Stats items={result.summary || []}/>
           {#if result.note}<div class="data-note"><Icon name="info" size={17}/><p>{result.note}</p></div>{/if}
+          {#if view==='technical'&&result.charts?.length}<TechnicalCharts charts={result.charts} {dark}/>{/if}
           {#if result.rows.length===0}
             <section class="panel"><Empty icon="folder" title="該当する記録はありません" text="まだ取り込まれていないか、選択した条件に該当する記録がありません。未計測・欠測はゼロとは区別しています。"><button class="outline-button" disabled={busyImport} onclick={startImport}><Icon name="import" size={17}/>ZIPを取り込む</button></Empty></section>
           {:else}
-            {#if hasChart}<section class="panel chart-panel"><TrendChart rows={result.rows} columns={result.columns} {dark} title={view==='overview'?'月別の再生時間':'月別の観測値'} technical={view==='technical'}/></section>{/if}
             <section class:panel={!isCards} class="results-section" aria-label="集計結果">
               <div class="results-head"><div><span class="eyebrow">{isCards?'CANDIDATES / 候補':'DETAILS / 明細'}</span><h2>{isCards?'候補一覧':hasChart?'数値の詳細':view==='playlists'&&listId!==undefined?'収録曲':meta.label+' 一覧'}</h2></div><span class="count-pill">{number(result.total)} 件</span></div>
               {#if artworkError}<div class="notice" role="status"><Icon name="info" size={17}/><span>{artworkError}</span><button class="outline-button compact" onclick={()=>artworkEpoch++}>再読み込み</button></div>{/if}
               {#if isCards}<DiscoveryCards rows={result.rows} pending={pendingMarks} onMark={markRow} {onError} onFind={findLocal} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork}/>
               {:else}<DataTable rows={result.rows} columns={result.columns} tracks={canTrack} {showArtwork} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} {onError} onFind={findLocal} selectList={view==='playlists'&&listId===undefined?selectList:undefined}/>{/if}
               {#if result.total>0}
-                <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={offset===0} onclick={()=>offset=Math.max(0,offset-displayLimit)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={result.offset+result.rows.length>=result.total} onclick={()=>offset+=displayLimit}>次へ<Icon name="chevron" size={16}/></button></div></div>
+                <div class="pagination" aria-label="ページ切り替え"><span>{number(result.offset+1)}–{number(Math.min(result.offset+result.rows.length,result.total))} / {number(result.total)} 件</span><div><button class="outline-button compact" disabled={loading||result.offset===0} onclick={()=>offset=Math.max(0,(result?.offset??0)-displayLimit)}><Icon name="left" size={16}/>前へ</button><button class="outline-button compact" disabled={loading||result.offset+result.rows.length>=result.total} onclick={()=>offset=(result?.offset??0)+displayLimit}>次へ<Icon name="chevron" size={16}/></button></div></div>
               {/if}
             </section>
           {/if}
@@ -666,6 +744,7 @@
     </main>
   </div>
 </div>
+
 
 
 

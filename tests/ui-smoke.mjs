@@ -37,6 +37,13 @@ function installMock(initialEmpty) {
       case 'open_track':return null;
       case 'query':{
         const {view,opts}=payload;
+        if(view==='coverage')return imported?{from:'2025-01-01',to:'2025-12-31'}:{from:null,to:null};
+        if(view==='timeline'){
+          if(!imported)return {view:'timeline',domain:null,coverage:null,range:null,grain:'month',rail:[],rows:[],summary:[],columns:[],note:'合成データのみ'};
+          const domain={from:'2025-01-01',to:'2025-12-31'};
+          const rail=Array.from({length:12},(_,i)=>{const key='2025-'+String(i+1).padStart(2,'0');const to=new Date(Date.UTC(2025,i+1,0)).toISOString().slice(0,10);return {key,from:key+'-01',to,ms:i===3?null:2400000+(i*456789)%5100000,plays:39+i*15,events:40+i*16,zero:0,missing:i===3?1:0,status:i===3?'unknown':'known'};});
+          return {view:'timeline',domain,coverage:domain,range:domain,grain:'month',rail,rows:rail,summary:[{label:'再生時間',value:126540000,unit:'ms'},{label:'再生回数',value:2468,unit:'回'},{label:'再生した日',value:127,unit:'日'}],columns:[],note:'合成データのみ。欠測値はゼロと区別しています。'};
+        }
         const summary=[{label:'再生時間',value:126540000,unit:'ms'},{label:'再生回数',value:2468,unit:'回'},{label:'再生した日',value:127,unit:'日'}];
         let rows=[],columns=[],note='合成データのみ。欠測値はゼロとは区別しています。',extra={};
         const basic=[c('title','曲名'),c('artist','アーティスト'),c('album','アルバム')];
@@ -66,6 +73,7 @@ function installMock(initialEmpty) {
           columns=[...basic,c('source','出所'),c('reason','根拠'),c('score','点数')];
           rows=[{...track,title:opts.section==='unlabelled'?null:'合成候補 A',source:'ライブラリ',reason:'合成データに記録されている候補です。',score:3,marked},{...track,title:'合成候補 B',source:'プレイリスト',reason:'合成データのみ。',score:2,marked}];
         }
+        if(view==='technical'){extra.charts=[{id:'fixture-tech',title:'合成技術指標',kind:'line',unit:'bps',note:'合成の技術観測',series:[{key:'mean',label:'平均',points:rows.map(r=>({label:r.month??r.metric??'観測',value:r.mean??null,observed:r.observed??0,eligible:r.eligible??0,missing:0}))}],truncated:false}];}
         if(opts.q){rows=rows.filter(r=>JSON.stringify(r).includes(opts.q));}
         if(!imported)rows=[];
         return {view,columns,rows:rows.slice(opts.offset||0,(opts.offset||0)+(opts.limit||40)),summary:imported?summary:[],total:rows.length,offset:opts.offset||0,limit:opts.limit||40,note,...extra};
@@ -136,8 +144,8 @@ try {
   await page.getByRole('button',{name:'一覧に戻る'}).click();
   await nav(page,'年ごとの振り返り');await page.getByLabel('年（JST）').selectOption('2024');
   await page.waitForFunction(()=>window.__atlasCalls.some(c=>c.cmd==='query'&&c.payload.view==='wrapped'&&c.payload.opts.year===2024));
-  await nav(page,'技術データ');await page.getByRole('button',{name:'月ごとの推移'}).click();
-  await page.locator('.chart').waitFor();
+  await nav(page,'技術データ');await page.getByRole('button',{name:'時間推移'}).click();
+  await page.locator('.technical-plot').waitFor();
   await page.getByLabel('指標',{exact:true}).selectOption('wifi_bps');
   await page.waitForFunction(()=>window.__atlasCalls.some(c=>c.cmd==='query'&&c.payload.opts.metric==='wifi_bps'));
   await page.getByRole('button',{name:'回線',exact:true}).click();await waitResults(page);
@@ -168,6 +176,7 @@ try {
   assert.deepEqual(external,[]);
   console.log('PASS: 8 views × 5 widths × 2 themes (80 checks), paging, media, period, link, local search, playlist, Wrapped, technical, marking, profile creation, import cancel/complete. No page errors or external requests.');
 } finally {await browser.close();}
+
 
 
 
