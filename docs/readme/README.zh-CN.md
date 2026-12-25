@@ -326,6 +326,19 @@
 
 界面：**Svelte 5 / TypeScript / Vite**；图表：**Apache ECharts**；桌面应用：**Tauri 2 / Rust**；数据存储：**SQLite**。文件选择与统计由 Rust 负责。
 
+### 代码库结构
+
+| 位置 | 内容 |
+| --- | --- |
+| `src/` | 应用界面、图表和语言词典 |
+| `src-tauri/` | 原生应用、本地存储和分析；所有应用图标及 [SVG 原稿](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/src-tauri/icons/app-icon.svg) 均位于 `src-tauri/icons/` |
+| `docs/` | 说明文档和匿名截图；各语言 README 位于 `docs/readme/` |
+| `scripts/`、`tests/`、`.github/workflows/` | 构建和打包工具、合成数据回归测试及 CI |
+
+根目录保留英文 README、.gitignore、依赖清单与锁定文件、HTML 入口、Rust 工具链及 Vite/Svelte/TypeScript 配置，使标准开发工具能够正常自动发现它们。
+
+### 本地构建和测试
+
 准备 [Tauri 在各系统的先决条件](https://v2.tauri.app/start/prerequisites/)、[固定的 Rust 工具链](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml)、Node.js 24、pnpm 11.25.0，在代码库根目录执行：
 
 ```sh

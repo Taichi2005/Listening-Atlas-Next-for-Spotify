@@ -343,6 +343,19 @@ PNG・JPEG・WebPの静止画（8 MiB以下、各辺6,000 px以下、1,200万画
 
 UIは **Svelte 5、TypeScript、Vite**、グラフは **Apache ECharts**、デスクトップ部分は **Tauri 2、Rust**、保存は **SQLite**。ファイル選択と集計はRustが担当します。
 
+### リポジトリの構成
+
+| 場所 | 内容 |
+| --- | --- |
+| `src/` | アプリ画面、グラフ、言語辞書 |
+| `src-tauri/` | ネイティブアプリ、ローカル保存、分析。アプリの全アイコンと[SVG原本](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/src-tauri/icons/app-icon.svg)は `src-tauri/icons/` |
+| `docs/` | 説明資料と匿名スクリーンショット。各言語READMEは `docs/readme/` |
+| `scripts/`、`tests/`、`.github/workflows/` | ビルド・配布ツール、合成データの回帰テスト、CI |
+
+ルートには英語README、.gitignore、依存関係のマニフェスト・lockfile、HTML入口、Rustツールチェーン、Vite/Svelte/TypeScriptの設定だけを標準位置に残し、開発ツールが通常どおり自動認識できるようにしています。
+
+### ローカルビルドとテスト
+
 [OS別Tauri前提環境](https://v2.tauri.app/start/prerequisites/)、[固定Rustツールチェーン](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml)、Node.js 24、pnpm 11.25.0を用意し、リポジトリルートで実行します。
 
 ```sh

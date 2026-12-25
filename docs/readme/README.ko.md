@@ -343,6 +343,19 @@ PNG, JPEG, WebP 정지 이미지(8 MiB 이하, 각 변 6,000 px 이하, 1,200만
 
 UI는 **Svelte 5, TypeScript, Vite**, 차트는 **Apache ECharts**, 데스크톱 런타임은 **Tauri 2와 Rust**, 데이터 저장은 **SQLite**를 사용합니다. 파일 선택 및 집계는 Rust에서 처리합니다.
 
+### 저장소 구성
+
+| 위치 | 내용 |
+| --- | --- |
+| `src/` | 앱 화면, 차트, 언어 사전 |
+| `src-tauri/` | 네이티브 앱, 로컬 저장 및 분석. 모든 앱 아이콘과 [SVG 원본](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/src-tauri/icons/app-icon.svg)은 `src-tauri/icons/`에 있습니다. |
+| `docs/` | 도움말과 익명 스크린샷. 각 언어 README는 `docs/readme/`에 있습니다. |
+| `scripts/`, `tests/`, `.github/workflows/` | 빌드·패키징 도구, 합성 데이터 회귀 테스트, CI |
+
+저장소 루트에는 영어 README, .gitignore, 의존성 매니페스트와 잠금 파일, HTML 진입점, Rust 툴체인 및 Vite/Svelte/TypeScript 설정을 표준 위치에 유지하여 개발 도구가 자동으로 인식하도록 합니다.
+
+### 로컬 빌드 및 테스트
+
 [OS별 Tauri 요구 사항](https://v2.tauri.app/start/prerequisites/), [고정 Rust 툴체인](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml), Node.js 24, pnpm 11.25.0을 준비하고 저장소 루트에서 실행하세요.
 
 ```sh

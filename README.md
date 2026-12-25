@@ -343,6 +343,19 @@ Run an executable in a writable location with `--portable` to store profile data
 
 The UI uses **Svelte 5, TypeScript and Vite**; charts use **Apache ECharts**; the desktop runtime uses **Tauri 2 and Rust**, backed by **SQLite**. Rust handles file selection and aggregation.
 
+### Repository layout
+
+| Location | What's inside |
+| --- | --- |
+| `src/` | Product interface, charts, and language dictionaries |
+| `src-tauri/` | Native application, local storage and analysis; all app icons and [the original SVG](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/src-tauri/icons/app-icon.svg) live in `src-tauri/icons/` |
+| `docs/` | Documentation and anonymous screenshots; translated READMEs are in `docs/readme/` |
+| `scripts/`, `tests/`, `.github/workflows/` | Build and packaging tools, synthetic regression tests, and CI |
+
+The repository root retains the English README, .gitignore, dependency manifests and lockfiles, HTML entry point, Rust toolchain, and Vite/Svelte/TypeScript configuration so the standard toolchain discovers them normally.
+
+### Local build and test
+
 Install the [Tauri prerequisites for your OS](https://v2.tauri.app/start/prerequisites/), the [pinned Rust toolchain](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/rust-toolchain.toml), Node.js 24 and pnpm 11.25.0. Run from the repository root:
 
 ```sh
