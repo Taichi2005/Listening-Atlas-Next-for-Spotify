@@ -3,6 +3,20 @@
 //! are interpolated into the keys.
 pub(super) fn key(message: &str) -> Option<&'static str> {
     Some(match message {
+        "プレイリスト名の復元プレビューができました" => "data.job.playlistPreviewReady",
+        "プレイリスト名を復元しました" => "data.job.playlistRefreshDone",
+        "プレイリスト項目を照合しています…" => "data.job.playlistComparing",
+        "プレイリスト名を保存しています…" => "data.job.playlistApplying",
+        "data.playlist.wrongType" => "data.playlist.wrongType",
+        "data.playlist.notImported" => "data.playlist.notImported",
+        "data.playlist.noPlaylistFile" => "data.playlist.noPlaylistFile",
+        "data.playlist.noEvidence" => "data.playlist.noEvidence",
+        "data.playlist.itemsMismatch" => "data.playlist.itemsMismatch",
+        "data.playlist.metadataMismatch" => "data.playlist.metadataMismatch",
+        "data.playlist.zipMismatch" => "data.playlist.zipMismatch",
+        "data.playlist.previewChanged" => "data.playlist.previewChanged",
+        "data.playlist.limit" => "data.playlist.limit",
+        "data.playlist.previewExpired" => "data.playlist.previewExpired",
         "履歴更新のプレビューが完了しました" => "data.job.historyPreviewReady",
         "現在の履歴を確認しています…" => "data.job.historyCheckingExisting",
         "再生履歴の差分を照合しています…" => "data.job.historyComparing",

@@ -458,19 +458,82 @@ fn library(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
         "取り込んだ保存項目の一覧です。保存されたことを再生回数には数えません。",
     ))
 }
+/// The export's ordinal, not a display string, is the local list identity.
+/// Legacy snapshots have only item rows; the union also shows newly imported empty lists.
+fn playlist_catalog(c: &Connection) -> Out<(String,bool)> {
+    let table_exists = cell(
+        c,
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='playlist_lists')",
+        &[],
+    )? != 0;
+    let metadata = if table_exists {
+        "SELECT list_id,name,uri FROM playlist_lists"
+    } else {
+        "SELECT NULL list_id,NULL name,NULL uri WHERE 0"
+    };
+    // Same Unicode White_Space set as Rust str::trim. Keep the original string
+    // (including its leading and trailing spaces), testing only whether it is blank.
+    let blank = "trim(m.name,char(9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288))";
+    Ok((format!(
+        "WITH metadata AS ({metadata}),
+        list_ids AS (SELECT list_id FROM metadata UNION SELECT list_id FROM playlist_items),
+        list_info AS (
+          SELECT l.list_id listId,m.name,m.uri,
+            CASE WHEN m.list_id IS NULL THEN 'legacy'
+              WHEN m.name IS NULL OR {blank}='' THEN 'missing' ELSE 'known' END nameStatus
+          FROM list_ids l LEFT JOIN metadata m ON m.list_id=l.list_id
+        ),
+        catalog AS (
+          SELECT *,CASE WHEN nameStatus='known' THEN name ELSE 'プレイリスト '||listId END title
+          FROM list_info
+        )"
+    ),table_exists))
+}
+fn playlist_display(r: &mut Value) {
+    // Only an explicitly exported canonical playlist URI may drive an external link.
+    if !r["uri"].as_str().is_some_and(|s| {
+        s.strip_prefix("spotify:playlist:").is_some_and(|id|
+            id.len()==22 && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+    }) {
+        r["uri"] = Value::Null;
+    }
+    r["nameStatusLabel"] = json!(match r["nameStatus"].as_str() {
+        Some("known") => "名称あり",
+        Some("missing") => "名称未提供",
+        _ => "旧取込・名称未保存",
+    });
+}
 fn playlists(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
+    let (catalog,table_exists) = playlist_catalog(c)?;
+    // Metadata recovery is a profile-wide state, independent of search/pagination.
+    let totals = records(c,&format!("{catalog} SELECT count(*) lists,
+        count(CASE WHEN nameStatus='legacy' THEN 1 END) legacy,
+        count(CASE WHEN nameStatus='missing' THEN 1 END) missing FROM catalog"),&[])?;
+    let counts = &totals[0];
+    let total_lists = counts["lists"].as_i64().unwrap_or(0);
+    let legacy_lists = counts["legacy"].as_i64().unwrap_or(0);
+    let missing_lists = counts["missing"].as_i64().unwrap_or(0);
+    let metadata_status = if total_lists==0 { "none" } else if !table_exists { "legacy" }
+        else if legacy_lists>0 { "missing" } else { "complete" };
     let mut f = Filters::default();
-    if let Some(id) = integer(o, "listId")? {
+    let mut result = if let Some(id) = integer(o, "listId")? {
         if id < 1 {
             return Err("プレイリスト番号が不正です。".into());
         }
+        // The detail title and counts describe the full selected list, not the filtered items.
+        let mut selected = records(c,&format!("{catalog}
+            SELECT listId,name,title,uri,nameStatus,
+            (SELECT count(*) FROM playlist_items WHERE list_id=?1) items,
+            (SELECT count(added_date) FROM playlist_items WHERE list_id=?1) dated
+            FROM catalog WHERE listId=?1"),&[id.into()])?.into_iter().next();
+        if let Some(row) = selected.as_mut() { playlist_display(row); }
         let x = f.arg(id);
         f.terms.push(format!("list_id={x}"));
         f.search(o, &["title", "artist", "album", "uri"])?;
         let from = format!(" FROM playlist_items{}", f.sql());
         let total = cell(c, &format!("SELECT count(*){from}"), &f.args)?;
         let rows=records(c,&format!("SELECT list_id listId,title,artist,album,uri,added_date addedDate{from} ORDER BY rowid{}",p.suffix()),&f.args)?;
-        Ok(p.result(
+        let mut result = p.result(
             "playlists",
             &[
                 ("title", "タイトル", "text"),
@@ -485,22 +548,52 @@ fn playlists(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
                 stat("一致する項目", json!(total), "件"),
             ],
             "取り込んだ項目順に表示します。追加日がない項目も含みます。",
-        ))
+        );
+        result["playlist"] = json!(selected);
+        result
     } else {
-        // Filter the list identities, not their contents: counts always describe the whole list.
+        // Filter list identities, not their items: each list's counts remain unchanged.
         if let Some(q) = sval(o, "q")? {
             let x = f.arg(q);
-            f.terms.push(format!("(instr('プレイリスト '||list_id,{x})>0 OR instr(lower('Playlist '||list_id),lower({x}))>0 OR instr('播放列表 '||list_id,{x})>0 OR instr('播放清單 '||list_id,{x})>0 OR instr('재생목록 '||list_id,{x})>0 OR list_id IN (SELECT list_id FROM playlist_items WHERE instr(lower(coalesce(title,'')),lower({x}))>0 OR instr(lower(coalesce(artist,'')),lower({x}))>0 OR instr(lower(coalesce(album,'')),lower({x}))>0))"));
+            f.terms.push(format!("(
+              instr(lower(coalesce(name,'')),lower({x}))>0 OR CAST(listId AS TEXT)={x}
+              OR (nameStatus<>'known' AND (
+                instr('プレイリスト '||listId,{x})>0 OR
+                instr(lower('Playlist '||listId),lower({x}))>0 OR
+                instr('播放列表 '||listId,{x})>0 OR
+                instr('播放清單 '||listId,{x})>0 OR
+                instr('재생목록 '||listId,{x})>0))
+              OR listId IN (SELECT list_id FROM playlist_items WHERE
+                instr(lower(coalesce(title,'')),lower({x}))>0 OR
+                instr(lower(coalesce(artist,'')),lower({x}))>0 OR
+                instr(lower(coalesce(album,'')),lower({x}))>0 OR
+                instr(lower(coalesce(uri,'')),lower({x}))>0)
+            )"));
         }
-        let body=format!("SELECT list_id listId,'プレイリスト '||list_id title,count(*) items,count(added_date) dated FROM playlist_items{} GROUP BY list_id",f.sql());
-        let total = cell(c, &format!("SELECT count(*) FROM ({body})"), &f.args)?;
-        let rows = records(
-            c,
-            &format!("{body} ORDER BY list_id{}", p.suffix()),
-            &f.args,
-        )?;
-        Ok(p.result("playlists",&[("title","プレイリスト","text"),("items","項目数","number"),("dated","追加日のある項目","number")],rows,total,vec![stat("プレイリスト",json!(total),"件")],"リストを選ぶと内訳が開きます。元のリスト名は保存しません。項目がないリストは表示されません。"))
-    }
+        let sort = choice(o,"sort",&["id","name","items"],"id")?;
+        let order = match sort {
+            "name" => "(nameStatus<>'known'),CASE WHEN nameStatus='known' THEN name END COLLATE NOCASE,listId",
+            "items" => "items DESC,listId",
+            _ => "listId",
+        };
+        let total = cell(c,&format!("{catalog} SELECT count(*) FROM catalog{}",f.sql()),&f.args)?;
+        let rows_sql = format!("{catalog},
+            item_counts AS (SELECT list_id,count(*) items,count(added_date) dated FROM playlist_items GROUP BY list_id)
+            SELECT listId,name,title,uri,nameStatus,coalesce(item_counts.items,0) items,
+              coalesce(item_counts.dated,0) dated
+            FROM catalog LEFT JOIN item_counts ON listId=item_counts.list_id{}
+            ORDER BY {order}{}", f.sql(),p.suffix());
+        let mut rows=records(c,&rows_sql,&f.args)?;
+        for row in &mut rows { playlist_display(row); }
+        p.result("playlists",
+            &[("title","プレイリスト","text"),("items","項目数","number"),("dated","追加日のある項目","number")],
+            rows,total,vec![stat("プレイリスト",json!(total),"件")],
+            "リストを選ぶと内訳が開きます。取込資料の名称をそのまま表示します。名称が未提供の場合や旧取込で名称が保存されていない場合だけ番号を表示します。空のリストも含みます。")
+    };
+    result["metadataStatus"] = json!(metadata_status);
+    result["restoreAvailable"] = json!(legacy_lists>0);
+    result["missingNameCount"] = json!(legacy_lists+missing_lists);
+    Ok(result)
 }
 const WRAPPED_METRICS: &[(&str, &str, &str)] = &[
     ("total_ms", "総再生時間", "ms"),

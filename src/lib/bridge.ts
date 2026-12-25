@@ -54,3 +54,8 @@ export const discardHistoryUpdate=(id:string,token:string)=>invoke<void>('discar
 export const saveStudioImage=(dataUrl:string,lang=currentLocale().code)=>invoke<{saved:true}|null>('save_studio_image',{dataUrl,locale:lang});
 /** Rust regenerates the same deterministic list and checks every URI and order before saving. */
 export const saveMix=(id:string,opts:Record<string,unknown>,format:'csv'|'uris',expectedUris:string[],lang=currentLocale().code)=>invoke<{saved:true}|null>('save_mix',{id,opts,format,expectedUris,locale:lang});
+
+/** Legacy playlist names: read-only comparison, one-use profile-bound preview, explicit apply. */
+export const previewPlaylistRefresh=(id:string,lang=currentLocale().code)=>invoke<string|null>('preview_playlist_refresh',{id,locale:lang});
+export const applyPlaylistRefresh=(id:string,token:string)=>invoke<string>('apply_playlist_refresh',{id,token});
+export const discardPlaylistRefresh=(id:string,token:string)=>invoke<void>('discard_playlist_refresh',{id,token});

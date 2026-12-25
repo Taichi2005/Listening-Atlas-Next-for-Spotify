@@ -51,6 +51,9 @@ fn acchist(s: &str) -> bool {
 pub(super) fn history_file(name: &str) -> bool {
     stem(name).is_some_and(|s| longhist(s) || acchist(s))
 }
+pub(super) fn playlist_file(name: &str) -> bool {
+    stem(name).is_some_and(|s| s == "Playlist" || numbered(s, "Playlist"))
+}
 fn tech_name(s: &str) -> &str {
     s.rsplit_once('_')
         .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -437,7 +440,7 @@ pub(super) fn consume(cx: &Input, b: &[u8], rows: &mut u64, pl: &mut i64) -> R<(
         } else if let Some(y) = wrapped_year(s) {
             wrapped(cx, &v, y)?
         } else {
-            playlists(cx, &v, pl)?
+            playlists(cx, &v, pl, false)?;
         }
     }
     Ok(())
@@ -473,13 +476,47 @@ fn library(cx: &Input, v: &V) -> R<()> {
     }
     Ok(())
 }
-fn playlists(cx: &Input, v: &V, id: &mut i64) -> R<()> {
-    let mut stmt = sql(cx.db.prepare_cached(
-        "INSERT INTO playlist_items(list_id,uri,title,artist,album,added_date) VALUES(?,?,?,?,?,?)",
-    ))?;
+// Unlike track metadata, a playlist name is user-authored. Retain safe
+// original strings including empty and surrounding whitespace. NULL remains
+// unavailable; display code may choose a numbered fallback for blank values.
+fn playlist_name(v: &V) -> Option<&str> {
+    let s = v.get("name")?.as_str()?;
+    (s.len() <= 2048 && !s.chars().any(char::is_control)).then_some(s)
+}
+fn playlist_uri(v: &V) -> Option<String> {
+    let a = v.get("playlistUri").filter(|v| !v.is_null());
+    let b = v.get("uri").filter(|v| !v.is_null());
+    let valid = |v: &V| uri(v.as_str(), &["playlist"]);
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let x = valid(a)?;
+            (valid(b).as_deref() == Some(x.as_str())).then_some(x)
+        }
+        (Some(v), None) | (None, Some(v)) => valid(v),
+        _ => None,
+    }
+}
+/// Shares the original item normalization and list numbering across initial
+/// import and a restricted metadata-only refresh. Never deduplicate items.
+fn playlists(cx: &Input, v: &V, id: &mut i64, staging: bool) -> R<u64> {
+    let (items, lists) = if staging {
+        ("INSERT INTO temp.atlas_playlist_refresh_items(list_id,uri,title,artist,album,added_date) VALUES(?,?,?,?,?,?)",
+         "INSERT INTO temp.atlas_playlist_refresh_lists(list_id,name,uri) VALUES(?,?,?)")
+    } else {
+        ("INSERT INTO main.playlist_items(list_id,uri,title,artist,album,added_date) VALUES(?,?,?,?,?,?)",
+         "INSERT INTO main.playlist_lists(list_id,name,uri) VALUES(?,?,?)")
+    };
+    let mut stmt = sql(cx.db.prepare_cached(items))?;
+    let mut meta = sql(cx.db.prepare_cached(lists))?;
+    let mut inserted = 0u64;
     for list in v.get("playlists").and_then(V::as_array).ok_or_else(bad)? {
         check(cx.cancel)?;
-        *id += 1;
+        *id = id
+            .checked_add(1)
+            .filter(|x| *x <= 200_000)
+            .ok_or_else(|| "data.playlist.limit".to_string())?;
+        // This includes empty playlists and playlists with no supported items.
+        sql(meta.execute(params![*id, playlist_name(list), playlist_uri(list)]))?;
         for item in list.get("items").and_then(V::as_array).ok_or_else(bad)? {
             check(cx.cancel)?;
             let Some(r) = item.get("track").filter(|x| x.is_object()) else {
@@ -496,10 +533,23 @@ fn playlists(cx: &Input, v: &V, id: &mut i64) -> R<()> {
                     text(r, "albumName"),
                     date(text(item, "addedDate"))
                 ]))?;
+                inserted += 1;
             }
         }
     }
-    Ok(())
+    Ok(inserted)
+}
+pub(super) fn consume_playlist_refresh(cx: &Input, b: &[u8], id: &mut i64) -> R<u64> {
+    if cx.kind != "account" || !playlist_file(cx.name) {
+        return Err(bad());
+    }
+    std::str::from_utf8(b).map_err(|_| bad())?;
+    budget(b, false, cx.cancel)?;
+    let v: V = serde_json::from_slice(b).map_err(|_| bad())?;
+    if !v.is_object() {
+        return Err(bad());
+    }
+    playlists(cx, &v, id, true)
 }
 pub(super) fn valid_wrapped_uri(raw: &str, kind: &str) -> Option<String> {
     uri(Some(raw), &[kind])

@@ -415,3 +415,172 @@ fn day_drill_fixed_search_preserves_selected_stats_separate_from_detail_search()
     assert_eq!(result["total"],0);
     assert_eq!(result["selection"]["scopeQ"],"matching");
 }
+
+#[test]
+fn playlist_names_empty_lists_sort_search_and_raw_identity() {
+    let c = fixture();
+    c.execute_batch("CREATE TABLE playlist_lists(list_id INTEGER PRIMARY KEY,name TEXT,uri TEXT);
+        INSERT INTO playlist_items VALUES
+          (2,'spotify:track:AAAAAAAAAAAAAAAAAAAAAA','Zeta','Band','Album','2024-01-02'),
+          (2,'spotify:track:BBBBBBBBBBBBBBBBBBBBBB','Alpha','Band','Album',NULL),
+          (2,'spotify:track:AAAAAAAAAAAAAAAAAAAAAA','Zeta','Band','Album','2024-01-03'),
+          (4,NULL,'Playlist 4',NULL,NULL,NULL),
+          (5,NULL,'No canonical URI',NULL,NULL,NULL);").unwrap();
+    for (id,name,uri) in [
+        (1,Some("Synthetic empty"),None),
+        (2,Some("  同じ名前🎵  "),Some("spotify:playlist:AAAAAAAAAAAAAAAAAAAAAA")),
+        (3,Some("  同じ名前🎵  "),Some("https://example.invalid/playlist/X")),
+        (4,Some("Playlist 4"),None),
+        (5,None,Some("spotify:playlist:TOO_SHORT")),
+        (6,Some("　\u{a0} "),None),
+        (7,Some("ui.app.001"),None),
+        (8,Some("プレイリスト 8"),None),
+        (9,Some(""),None),
+    ] {
+        c.execute("INSERT INTO playlist_lists VALUES(?1,?2,?3)",params![id,name,uri]).unwrap();
+    }
+    let ask=|o:Value|crate::analysis::query(&c,"playlists",&o).unwrap();
+    let result=ask(json!({}));
+    assert_eq!(result["metadataStatus"],"complete");
+    assert_eq!(result["restoreAvailable"],false);
+    assert_eq!(result["missingNameCount"],3);
+    assert_eq!(result["total"],9);
+    let rows=result["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["title"],"Synthetic empty");
+    assert_eq!(rows[0]["items"],0);
+    for i in [1usize,2] {
+        assert_eq!(rows[i]["title"],"  同じ名前🎵  ");
+        assert_eq!(rows[i]["name"],"  同じ名前🎵  ");
+        assert_eq!(rows[i]["nameStatus"],"known");
+        assert!(rows[i]["titleKey"].is_null());
+        assert!(rows[i]["nameKey"].is_null());
+        assert_eq!(rows[i]["listId"],i+1);
+        assert!(rows[i]["detailKey"].is_null());
+    }
+    assert_eq!(rows[1]["uri"],"spotify:playlist:AAAAAAAAAAAAAAAAAAAAAA");
+    assert_eq!(rows[1]["items"],3);
+    assert_eq!(rows[1]["dated"],2);
+    assert!(rows[2]["uri"].is_null());
+    assert_eq!(rows[3]["title"],"Playlist 4");
+    assert!(rows[3]["titleKey"].is_null());
+    assert_eq!(rows[4]["title"],"プレイリスト 5");
+    assert_eq!(rows[4]["nameStatus"],"missing");
+    assert!(rows[4]["uri"].is_null());
+    assert_eq!(rows[4]["titleKey"],"data.listening.playlist_number");
+    assert_eq!(rows[4]["titleParams"]["number"],5);
+    assert_eq!(rows[4]["nameStatusLabelKey"],"data.listening.playlist_name_missing");
+    assert_eq!(rows[5]["name"],"　\u{a0} ");
+    assert_eq!(rows[5]["nameStatus"],"missing");
+    assert_eq!(rows[6]["title"],"ui.app.001");
+    assert!(rows[6]["titleKey"].is_null());
+    assert_eq!(rows[7]["title"],"プレイリスト 8");
+    assert!(rows[7]["titleKey"].is_null());
+    assert_eq!(rows[8]["name"],"");
+    assert_eq!(rows[8]["nameStatus"],"missing");
+    for (q,total) in [("同じ名前",2),("BAND",1),("Album",1),("Playlist 5",1),("4",1),("ui.app.001",1),("not found",0)] {
+        let s=ask(json!({"q":q}));
+        assert_eq!(s["total"],total,"{q}");
+        assert_eq!(s["metadataStatus"],"complete");
+        assert_eq!(s["restoreAvailable"],false);
+    }
+    assert_eq!(ask(json!({"q":"Zeta"}))["rows"][0]["items"],3);
+    assert_eq!(ask(json!({"sort":"items","limit":1}))["rows"][0]["listId"],2);
+    let by_name=ask(json!({"sort":"name"}));
+    let names=by_name["rows"].as_array().unwrap();
+    assert_eq!(names[0]["listId"],2);
+    assert_eq!(names[1]["listId"],3);
+    assert_eq!(names[6]["listId"],5);
+    assert_eq!(ask(json!({"sort":"name","offset":1,"limit":1}))["rows"][0]["listId"],3);
+    assert_eq!(ask(json!({"listId":1}))["playlist"]["title"],"Synthetic empty");
+    assert_eq!(ask(json!({"listId":1}))["total"],0);
+    assert!(ask(json!({"listId":123}))["playlist"].is_null());
+    assert!(crate::analysis::query(&c,"playlists",&json!({"listId":0})).is_err());
+    let selected=ask(json!({"listId":2,"sort":"name"}));
+    assert_eq!(selected["playlist"]["title"],"  同じ名前🎵  ");
+    assert_eq!(selected["playlist"]["items"],3);
+    assert_eq!(selected["rows"][0]["title"],"Zeta");
+    assert_eq!(selected["rows"][1]["title"],"Alpha");
+    assert_eq!(selected["rows"][2]["title"],"Zeta");
+    assert_eq!(selected["rows"][0]["addedDate"],"2024-01-02");
+    assert!(selected["rows"][1]["addedDate"].is_null());
+    assert_eq!(selected["rows"][1]["detailKey"]["opts"]["uri"],"spotify:track:BBBBBBBBBBBBBBBBBBBBBB");
+    let search=ask(json!({"listId":2,"q":"Alpha","limit":1}));
+    assert_eq!(search["playlist"]["items"],3);
+    assert_eq!(search["total"],1);
+    assert_eq!(search["rows"][0]["title"],"Alpha");
+    let membership=crate::analysis::query(&c,"track_detail",&json!({"uri":"spotify:track:AAAAAAAAAAAAAAAAAAAAAA"})).unwrap();
+    assert_eq!(membership["stats"]["playlistCount"],1);
+    assert_eq!(membership["lifetimeStats"]["playlistCount"],1);
+    let track=ask(json!({"listId":4}));
+    assert_eq!(track["rows"][0]["title"],"Playlist 4");
+    assert!(track["rows"][0]["titleKey"].is_null());
+    assert!(track["rows"][0]["detailKey"].is_null());
+    assert_eq!(ask(json!({"listId":5}))["playlist"]["titleKey"],"data.listening.playlist_number");
+}
+
+#[test]
+fn playlist_metadata_recovery_state_does_not_follow_search_or_page() {
+    let c=fixture();
+    let ask=|o:Value|crate::analysis::query(&c,"playlists",&o).unwrap();
+    assert_eq!(ask(json!({}))["metadataStatus"],"none");
+    assert_eq!(ask(json!({}))["restoreAvailable"],false);
+    c.execute_batch("INSERT INTO playlist_items VALUES (12,NULL,'A',NULL,NULL,NULL),(13,NULL,'B',NULL,NULL,NULL),(13,NULL,'B',NULL,NULL,NULL);").unwrap();
+    let legacy=ask(json!({"q":"does not match","offset":100}));
+    assert_eq!(legacy["total"],0);
+    assert_eq!(legacy["metadataStatus"],"legacy");
+    assert_eq!(legacy["restoreAvailable"],true);
+    assert_eq!(legacy["missingNameCount"],2);
+    let list=ask(json!({"q":"Playlist 12"}));
+    assert_eq!(list["rows"][0]["nameStatus"],"legacy");
+    assert_eq!(list["rows"][0]["nameStatusLabelKey"],"data.listening.playlist_name_legacy");
+    assert_eq!(list["rows"][0]["titleKey"],"data.listening.playlist_number");
+    assert!(list["rows"][0]["name"].is_null());
+    c.execute_batch("CREATE TABLE playlist_lists(list_id INTEGER PRIMARY KEY,name TEXT,uri TEXT);
+        INSERT INTO playlist_lists VALUES(12,'Recovered',NULL),(14,NULL,NULL);").unwrap();
+    let partial=ask(json!({}));
+    assert_eq!(partial["total"],3);
+    assert_eq!(partial["metadataStatus"],"missing");
+    assert_eq!(partial["restoreAvailable"],true);
+    assert_eq!(partial["rows"][0]["nameStatus"],"known");
+    assert!(partial["rows"][0]["titleKey"].is_null());
+    assert_eq!(partial["rows"][1]["nameStatus"],"legacy");
+    assert_eq!(partial["rows"][1]["listId"],13);
+    assert_eq!(partial["rows"][1]["items"],2);
+    assert_eq!(partial["rows"][2]["nameStatus"],"missing");
+    assert_eq!(partial["rows"][2]["items"],0);
+    assert_eq!(ask(json!({"listId":14}))["restoreAvailable"],true);
+    c.execute("INSERT INTO playlist_lists VALUES(13,NULL,NULL)",[]).unwrap();
+    let complete=ask(json!({"listId":13}));
+    assert_eq!(complete["playlist"]["nameStatus"],"missing");
+    assert_eq!(complete["metadataStatus"],"complete");
+    assert_eq!(complete["restoreAvailable"],false);
+    assert_eq!(complete["missingNameCount"],2);
+}
+
+#[test]
+fn playlist_catalog_paginates_large_anonymous_collection_without_dropping_empty_lists() {
+    let c=fixture();
+    c.execute_batch("CREATE TABLE playlist_lists(list_id INTEGER PRIMARY KEY,name TEXT,uri TEXT);
+        CREATE INDEX playlist_list_id ON playlist_items(list_id);
+        WITH RECURSIVE n(i) AS(VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<501)
+        INSERT INTO playlist_lists SELECT i,printf('Synthetic list %d',i),NULL FROM n;
+        WITH RECURSIVE n(i) AS(VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<100000)
+        INSERT INTO playlist_items SELECT (i%500)+1,NULL,printf('Item %d',i),NULL,NULL,NULL FROM n;").unwrap();
+    let ask=|o:Value|crate::analysis::query(&c,"playlists",&o).unwrap();
+    let page=ask(json!({"sort":"items","offset":499,"limit":2}));
+    assert_eq!(page["total"],501);
+    assert_eq!(page["rows"].as_array().unwrap().len(),2);
+    assert_eq!(page["rows"][0]["listId"],500);
+    assert_eq!(page["rows"][0]["items"],200);
+    assert_eq!(page["rows"][1]["listId"],501);
+    assert_eq!(page["rows"][1]["items"],0);
+    assert_eq!(page["restoreAvailable"],false);
+    let item=ask(json!({"listId":500,"offset":199,"limit":1}));
+    assert_eq!(item["total"],200);
+    assert_eq!(item["playlist"]["items"],200);
+    assert_eq!(item["rows"][0]["title"],"Item 99999");
+    let searched=ask(json!({"q":"Item 99999"}));
+    assert_eq!(searched["total"],1);
+    assert_eq!(searched["rows"][0]["listId"],500);
+    assert_eq!(searched["rows"][0]["items"],200);
+}

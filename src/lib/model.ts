@@ -6,7 +6,7 @@ export interface Column { key: string; label: string; format?: string }
 export interface Summary { label: string; value: Cell; unit?: string }
 export interface Result {
   charts?: import('./technical').TechnicalChartSpec[];
-  years?: number[];
+  years?: number[]; playlist?:import("./playlist").PlaylistMeta|null; restoreAvailable?:boolean; missingNameCount?:number; metadataStatus?:"legacy"|"complete"|"missing"|"none";
   view: View; columns: Column[]; rows: Row[]; total: number;
   offset: number; limit: number; summary: Summary[]; note: string
 }

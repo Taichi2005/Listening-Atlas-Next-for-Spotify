@@ -6,9 +6,9 @@
 
 **Rediscover the music you have listened to.** Turn your Spotify data export into an interactive, private listening archive on your computer. Explore the rhythm of your days, the tracks you return to and the details behind every recorded play. No Spotify account connection or API key is required.
 
-`v0.6.1 · Preview 9` · `5 UI languages` · `Windows / macOS / Linux`
+`v0.6.2 · Preview 10` · `5 UI languages` · `Windows / macOS / Linux`
 
-**[Download Preview 9 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
+**[Download Preview 10 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.2-preview.10)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
 
 ![Overview in English, using a synthetic five-language test profile](docs/demo-language-en.png)
 
@@ -18,13 +18,13 @@
 
 Choose the ZIP for your operating system. The **Source code** archives on GitHub are for development and do not contain the app.
 
-| Platform | Preview 9 assets | Open after extracting |
+| Platform | Preview 10 assets | Open after extracting |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
 
-See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9) for the exact verification scope and OS requirements.
+See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.2-preview.10) for the exact verification scope and OS requirements.
 
 > [!IMPORTANT]
 > This is a preview. The Windows executable and Linux package are unsigned. The macOS app has an ad-hoc signature only, without Developer ID signing or notarization. Windows desktop GUI operation has been tested. GUI launch on physical macOS and Linux desktops remains unverified. Preview 7's Linux CI verified a 25-second synthetic launch on a virtual display (Xvfb) and SQLite `quick_check` for an empty profile, which is not a physical desktop test. **Do not disable your operating system's security protections.**
@@ -152,7 +152,7 @@ These are descriptive analyses and rule-based suggestions from imported data. Th
 | **Rankings** | Compare listening time, positive-duration plays, plays of at least 30 seconds, repeat listening days and saved status. Open listening details. |
 | **Playback history** | Find a play by date or title. Inspect event source, state and reasons separately from track totals. Times are in JST. |
 | **Library** | Browse saved items. Saving a track does not count as playing it. |
-| **Playlist** | Select a recorded playlist and browse its track order. |
+| **Playlist** | Browse original playlist names, search names or tracks, and inspect tracks in their stored order. |
 | **Yearly review** | Compare official Wrapped data, your own confirmed notes and Next's calendar-year analysis without mixing them. |
 | **Discover** | Find saved, playlist or recommendation-log candidates without matching playback records, and songs you may want to revisit. See why each candidate appears. |
 | **Technical data** | Compare observed bitrate, bytes downloaded, output routes and other metrics with their units, counts, denominators and missing values. |
@@ -178,6 +178,18 @@ The **30 days** and **90 days** buttons count backwards from today. If an older 
 4. Choose **Previous range** to step back or **Reset to full range** to return to the full range under the current date and media filters.
 
 Automatic granularity uses daily buckets for up to 62 days, weekly for 63–126 days (weeks begin on Monday), and monthly for 127 days or more. Aggregation uses Japan Standard Time; playback is not apportioned across midnight. Actual 0 ms records, no records, out-of-coverage dates and unknown duration are distinct. Missing durations are never filled with zero; a partially known bucket totals only the known durations.
+
+### Preview 10 · restore original playlist names
+
+New Account Data imports preserve playlist names, including separate lists with the same name and empty lists. Original text is not translated. A numbered fallback is shown only when the name was not provided or an older profile has not restored its metadata.
+
+For older profiles, open Playlist and choose the name-restoration action. Select the original Account Data ZIP from the same account, inspect the counts, confirm the match and explicitly apply. The app compares every previously stored playlist item, all six normalized fields, list ID, order and duplicates before applying; changes, mismatches, cancellation before commit or write failure cannot overwrite the existing lists. Only playlist metadata is restored; playback history, tracks and their order, marks, other sources and settings stay unchanged. An original account cannot be independently verified from the ZIP. Empty lists not evidenced by stored items are held rather than guessed for older profiles. An actual playlist URI is never inferred; no Spotify requests or writes occur.
+
+![Recorded names, separate same-name lists, empty lists and a numbered missing-name fallback (synthetic native screenshot)](docs/demo-playlists.png)
+
+![Original playlist name and local ID, without an invented Spotify link (synthetic native screenshot)](docs/demo-playlist-detail.png)
+
+![Synthetic restoration preview and explicit original-Account confirmation (anonymous mocked UI example)](docs/demo-playlist-restore.png)
 
 ### Preview 9 · from a day to its exact recorded time
 
@@ -352,6 +364,8 @@ See the [CI workflow](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spo
 Preview 8 local verification: 168 passing Rust tests (4 explicitly ignored); the separate 120,000-row update test also passed. Across five languages and five widths, 950 UI conditions passed, plus 300 independent compiled-UI conditions and 131 additional operations. Studio passed 25 layout/language conditions and 90 PNG cases. The final Windows native build matched 83,447 previous scalar values in 26 IPC responses, and isolated synthetic native file dialogs verified ZIP preview/apply, PNG, CSV and URI-list saves and cancel. No personal records or actual external artwork requests were used in public tests or screenshots. See the Preview 8 release notes for the exact CI and package verification results.
 
 Preview 9 local verification: 177 passing Rust tests (5 explicitly ignored), the separate 120,000-row anonymous history-update test, and the exact native Windows comparison of 178,626 prior scalar values in 32 IPC responses all passed. The synthetic leap-day drill, hourly/minute time windows, track and single-play details, original zoom and selection restoration, five UI languages, restart and offline behavior were verified. Studio's initial recorded-name display, date hiding, optional anonymization and matching PNG preview/save were verified through 25 layout/language conditions, 90 named PNG cases and 5 anonymized PNG cases. See the Preview 9 release notes for the final independent UI, CI and distribution-package results. The previous 950 UI conditions and 150 new day-detail conditions passed; after the final layout change, all 150 new conditions and 20 focused timeline/zoom regressions passed again, with no browser request or page errors.
+
+Preview 10 local verification: 191 passing Rust tests (6 explicitly ignored), the separate 120,000-row anonymous history-update test, and 34 unchanged native Windows IPC queries with 220,274 scalar comparisons against Preview 9 all passed. The intentionally updated playlist response, names, same-name identities, empty/missing lists, search, five languages, restart and offline behavior were verified. The 1,100 existing UI conditions and 150 new anonymous conditions passed; see the release notes for the final independent UI/CI/package scope. Actual final native file-picker selection and cancellation for this repair were not verified; the synthetic UI mocks and transactional native Rust repair tests passed.
 
 </details>
 

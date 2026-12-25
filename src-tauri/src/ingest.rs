@@ -15,6 +15,7 @@
 //! strings. The import stores no ZIP paths, unfiltered JSON, or extracted files.
 mod archive;
 pub(crate) mod history_update;
+pub(crate) mod playlist_refresh;
 mod normalize;
 pub(crate) mod wrapped_notes;
 mod wrapped_refresh;
@@ -61,6 +62,7 @@ pub fn init(c: &Connection) -> R<()> {
  CREATE INDEX IF NOT EXISTS tech_kind_time ON tech(kind,ts);
  "))?;
     history_update::init(c)?;
+    playlist_refresh::init(c)?;
     Ok(())
 }
 pub fn import(
@@ -104,6 +106,7 @@ pub fn import(
     for (a,digest) in archives {
         let kind = a.kind;
         let mut history_members=0usize;
+        let mut playlist_members=0usize;
         let mut ignored_members=0i64;
         let mut zip = a.zip;
         for (i, m) in a.entries.iter().enumerate() {
@@ -116,6 +119,7 @@ pub fn import(
             }
             let name = m.name.rsplit('/').next().unwrap();
             if normalize::history_file(name){history_members+=1;}else{ignored_members+=1;}
+            if kind=="account" && normalize::playlist_file(name){playlist_members+=1;}
             let bytes = data.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&data);
             let context = normalize::Input {
                 db: &tx,
@@ -127,6 +131,9 @@ pub fn import(
         }
         archive::verify_hash(zip.into_inner(),&digest,cancel)?;
         sql(tx.execute("INSERT INTO sources(kind) VALUES(?)", params![kind]))?;
+        if kind=="account" && playlist_members>0 {
+            playlist_refresh::record_initial(&tx,&digest)?;
+        }
         if matches!(kind,"account"|"extended") && history_members>0 {
             history_update::record_initial(&tx,kind,&digest,ignored_members)?;
         }

@@ -8,6 +8,7 @@ mod provider_state;
 mod storage;
 mod exports;
 mod history_updates;
+mod playlist_updates;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -71,6 +72,7 @@ struct Atlas {
     _instance: std::fs::File,
     jobs: Jobs,
     history_updates: history_updates::Updates,
+    playlist_updates: history_updates::Updates,
     online: Arc<online_artwork::OnlineArtwork>,
     online_permissions: Arc<online_permissions::OnlinePermissions>,
     provider_state: Arc<provider_state::ProviderState>,
@@ -765,6 +767,7 @@ pub fn run() {
                 _instance: instance,
                 jobs: Default::default(),
                 history_updates: Default::default(),
+                playlist_updates: Default::default(),
                 online,
                 online_permissions: Default::default(),
                 provider_state,
@@ -793,6 +796,9 @@ pub fn run() {
             history_updates::preview_history_update,
             history_updates::apply_history_update,
             history_updates::discard_history_update,
+            playlist_updates::preview_playlist_refresh,
+            playlist_updates::apply_playlist_refresh,
+            playlist_updates::discard_playlist_refresh,
             exports::save_studio_image,
             exports::save_mix,
             pick_and_refresh_wrapped,

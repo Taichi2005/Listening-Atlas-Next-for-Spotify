@@ -15,20 +15,20 @@ use uuid::Uuid;
 const STALE: &str = "data.import.historyPreviewExpired";
 const LIMIT: usize = 8;
 const LIFETIME: Duration = Duration::from_secs(30 * 60);
-struct Preview {
+pub(super) struct Preview {
     token: String,
-    zip: PathBuf,
-    expected: Value,
+    pub(super) zip: PathBuf,
+    pub(super) expected: Value,
     created: Instant,
 }
 #[derive(Clone, Default)]
 pub struct Updates(Arc<Mutex<HashMap<String, Preview>>>);
 impl Updates {
-    fn clear(&self, id: &str) -> Result<(), String> {
+    pub(super) fn clear(&self, id: &str) -> Result<(), String> {
         self.0.lock().map_err(|_| STATE_ERR)?.remove(id);
         Ok(())
     }
-    fn insert(&self, id: String, zip: PathBuf, expected: Value) -> Result<String, String> {
+    pub(super) fn insert(&self, id: String, zip: PathBuf, expected: Value) -> Result<String, String> {
         for key in ["zipFingerprint", "dbFingerprint", "normalizedFingerprint"] {
             let digest = expected[key].as_str().ok_or(STALE)?;
             if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -58,7 +58,7 @@ impl Updates {
         );
         Ok(token)
     }
-    fn take(&self, id: &str, token: &str) -> Result<Preview, String> {
+    pub(super) fn take(&self, id: &str, token: &str) -> Result<Preview, String> {
         let mut map = self.0.lock().map_err(|_| STATE_ERR)?;
         if !map
             .get(id)
@@ -68,7 +68,7 @@ impl Updates {
         }
         map.remove(id).ok_or_else(|| STALE.into())
     }
-    fn discard(&self, id: &str, token: &str) -> Result<(), String> {
+    pub(super) fn discard(&self, id: &str, token: &str) -> Result<(), String> {
         let mut map = self.0.lock().map_err(|_| STATE_ERR)?;
         if map.get(id).is_some_and(|v| v.token == token) {
             map.remove(id);

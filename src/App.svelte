@@ -17,7 +17,7 @@
   import TimeMachineView from './lib/TimeMachineView.svelte';
   import RetentionView from './lib/RetentionView.svelte';
   import MixView from './lib/MixView.svelte';
-  import HistoryUpdateDialog from './lib/HistoryUpdateDialog.svelte';
+  import HistoryUpdateDialog from './lib/HistoryUpdateDialog.svelte'; import PlaylistRestoreDialog from './lib/PlaylistRestoreDialog.svelte'; import {playlistName,playlistStatus,type PlaylistReturn,type PlaylistSort} from './lib/playlist';
   import AtlasStudio from './lib/studio/AtlasStudio.svelte';
   import type {Period} from './lib/advanced';
   import {exactTimeScope,type DetailTarget,type DetailOpen} from './lib/detail';
@@ -42,6 +42,11 @@
   let importTrigger = $state<HTMLButtonElement>();
   let updateTrigger=$state<HTMLButtonElement>();
   let updateOpen=$state(false);
+  let restoreOpen=$state(false);
+  let restoreTrigger=$state<HTMLButtonElement>();
+  let playlistSort=$state<PlaylistSort>('id');
+  let openedPlaylist=$state<Row|null>(null);
+  let pendingListReturn:(PlaylistReturn&{profile:string;sort:PlaylistSort})|null=null;
   let periodJump=$state(false);
   let studioRange=$state<Period|null>(null);
     let studioOrigin=$state<{view:View;from:string;to:string;preset:string;scroll:number;detail:typeof detail;offset:number;search:string;q:string;media:string;group:string;metric:string;sort:string;listId:number|undefined;year:string;historyUri:string;historyLabel:string;periodJump:boolean;historyOrigin:typeof historyOrigin;playlistReturn:typeof playlistReturn;timeline:TimelineBookmark|null}|null>(null);
@@ -73,9 +78,9 @@
   let historyOrigin=$state<{
     view:View;offset:number;search:string;q:string;from:string;to:string;preset:string;media:string;
     group:string;metric:string;sort:string;listId:number|undefined;year:string;historyUri:string;historyLabel:string;
-    playlistReturn:{offset:number;search:string;q:string}|null;scroll?:number;trigger?:HTMLElement;
+    playlistReturn:PlaylistReturn|null;scroll?:number;trigger?:HTMLElement;
   }|null>(null);
-  let playlistReturn=$state<{offset:number;search:string;q:string}|null>(null);
+  let playlistReturn=$state<PlaylistReturn|null>(null);
   let media = $state('');
   let coverageMedia=$derived(coverageScope==='technical'?'':view==='retention'?'music':media);
   let group = $state('track');
@@ -86,6 +91,8 @@
   let detail=$state<{profile:string;target:DetailTarget;name:string;from:string;to:string;media:string;fromAt?:string;toAtExclusive?:string;scopeQ?:string;trigger:HTMLElement}|null>(null);
   let wrappedYears = $state<number[]>([]);
   let listId = $state<number | undefined>(undefined);
+  let activePlaylist=$derived(displayResult?.view==='playlists'&&displayResult.playlist?.listId===listId?displayResult.playlist:$locale.localize(openedPlaylist));
+  let activePlaylistName=$derived(playlistName(activePlaylist,listId,$locale));
   let techSection = $state('metrics');
   let techMetric = $state('bitrate_bps');
   let techGrain = $state('week');
@@ -140,7 +147,7 @@
   let dateError = $derived(!validDate(from)||!validDate(to)||(from&&to&&from>to) ? $locale.t("ui.app.001") : '');
   let currentProfile = $derived(profileList.find(p=>p.id===profileId));
   let jobRunning = $derived(Boolean(jobId && (!job || job.phase==='running')));
-  let busyImport = $derived(picking||jobRunning||updateOpen);
+  let busyImport = $derived(picking||jobRunning||updateOpen||restoreOpen);
   let canTrack = $derived(view==='history'||view==='library'||(view==='wrapped'&&wrappedRawOpen)||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
   let onlinePage = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection!=='evaluation'));
   let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage&&!widePaused?8:pageSize);
@@ -213,7 +220,7 @@
     if(v==='rankings'){opts.group=group;opts.metric=metric;}
     if(v==='history'){opts.sort=sort;if(historyUri)opts.uri=historyUri;}
     if(v==='wrapped'&&year)opts.year=Number(year);
-    if(v==='playlists'&&listId!==undefined)opts.listId=listId;
+    if(v==='playlists'){if(listId!==undefined)opts.listId=listId;else opts.sort=playlistSort;}
     if(v==='technical'){opts.section=techSection;opts.grain=techGrain;if(techSection==='series')opts.metric=techMetric;}
     if(v==='discovery')opts.section=discoverySection;
     untrack(()=>{void refresh(id,v,opts,version);});
@@ -513,7 +520,7 @@
       const response=await query(id,v,opts);
       if(seq!==requestSeq||disposed)return;
       if(!response||!Array.isArray(response.rows)||!Array.isArray(response.columns))throw new Error('Invalid response');
-      shownQuery={id,view:v,signature};resultOwner=id;result=response as Result;void restoreStudioScroll();
+      shownQuery={id,view:v,signature};resultOwner=id;result=response as Result;void restoreStudioScroll();if(v==="playlists"&&opts.listId===undefined)void restorePlaylistScroll(id,opts);
       if(v==='wrapped' && Array.isArray(response.years))wrappedYears=response.years;
       if(response.total>0 && opts.offset && response.rows.length===0){offset=0;}
     }catch{if(seq===requestSeq&&!disposed)queryError=message("ui.app.047");}
@@ -526,7 +533,7 @@
       if(view==='technical'){technicalPeriod={from,to,preset};({from,to,preset}=listeningPeriod);}
       else{listeningPeriod={from,to,preset};({from,to,preset}=technicalPeriod);}
     }
-    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
+    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;openedPlaylist=null;pendingListReturn=null;
     window.scrollTo({top:0,left:0,behavior:'instant'});
     artRequest++;artworks={};manualReady=false;clearOnlineView();retryGranted=null;artDialog=null;
     view=next;offset=0;search='';q='';listId=undefined;statusMessage='';
@@ -536,9 +543,9 @@
     detail=null;wrappedRawOpen=false;periodJump=false;studioRange=null;studioOrigin=null;timelineBookmark=null;timelineRestore=null;studioYearRestore=undefined;pendingStudioReturn=null;
     artRequest++;artworks={};manualReady=false;clearOnlineView();clearImageCache(id);widePaused=false;resultOwner='';artDialog=null;
     prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
-    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
+    historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;openedPlaylist=null;pendingListReturn=null;
     from='';to='';preset='all';media='';listeningPeriod={from:'',to:'',preset:'all'};technicalPeriod={from:'',to:'',preset:'all'};
-    profileId=id;offset=0;search='';q='';listId=undefined;year='';wrappedYears=[];statusMessage='';
+    profileId=id;offset=0;search='';q='';listId=undefined;playlistSort='id';year='';wrappedYears=[];statusMessage='';
   }
   async function showCreate(){
     creating=!creating;newName='';statusMessage='';
@@ -568,8 +575,28 @@
   }
   function applyEndPeriod(p:string){if(!coverage?.to||!validDate(coverage.to))return;to=coverage.to;from=epochDay(dayEpoch(to)-((p==='end30'?30:90)-1)*DAY);offset=0;}
   function dateChange(){preset='custom';offset=0;}
-  function selectList(id:number){playlistReturn={offset,search,q};listId=id;offset=0;search='';q='';window.scrollTo({top:0,behavior:'instant'});}
-  function backToLists(){const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;window.scrollTo({top:0,behavior:'instant'});}
+  function selectList(id:number,row?:Row,trigger?:HTMLElement){
+    playlistReturn={offset,search,q,scroll:window.scrollY,listId:id,trigger};
+    openedPlaylist=row??displayResult?.rows.find(r=>r.listId===id)??null;listId=id;offset=0;search='';q='';window.scrollTo({top:0,behavior:'instant'});
+  }
+  function backToLists(){
+    const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;openedPlaylist=null;
+    pendingListReturn=previous?{...previous,profile:profileId,sort:playlistSort}:null;
+    if(!previous)window.scrollTo({top:0,behavior:'instant'});
+  }
+  async function restorePlaylistScroll(id:string,opts:Record<string,unknown>){
+    const previous=pendingListReturn;
+    if(!previous||previous.profile!==id||view!=='playlists'||listId!==undefined||previous.sort!==opts.sort||previous.offset!==(opts.offset??0)||previous.q!==(opts.q??''))return;
+    await tick();if(pendingListReturn!==previous||profileId!==id||view!=='playlists'||listId!==undefined)return;
+    pendingListReturn=null;
+    const attr=previous.trigger?.dataset.playlistAction!==undefined?'data-playlist-action':'data-playlist-id';
+    const trigger=[...document.querySelectorAll<HTMLElement>('['+attr+']')].find(el=>el.getAttribute(attr)===String(previous.listId));
+    (trigger??document.getElementById('search'))?.focus({preventScroll:true});window.scrollTo({top:previous.scroll??0,behavior:'instant'});
+  }
+  async function closePlaylistRestore(){
+    const trigger=restoreTrigger;restoreOpen=false;await tick();
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});else document.getElementById('main')?.focus({preventScroll:true});
+  }
   const openDetail:DetailOpen=(target,row,trigger,range)=>{
     if(!profileId)return;
         const bounded=exactTimeScope(range?.fromAt,range?.toAtExclusive)??exactTimeScope(target.opts.fromAt,target.opts.toAtExclusive);
@@ -776,7 +803,9 @@
               {:else if view==='history'}
                 <div class="filter-group"><label for="sort">{$locale.t("ui.app.134")}</label><select id="sort" bind:value={sort} onchange={()=>offset=0}><option value="newest">{$locale.t("ui.app.135")}</option><option value="oldest">{$locale.t("ui.app.136")}</option><option value="longest">{$locale.t("ui.app.137")}</option></select></div>
               {:else if view==='playlists' && listId!==undefined}
-                <button class="outline-button" onclick={backToLists}><Icon name="left" size={16}/>{$locale.t("ui.app.138")}</button><span class="chip">{$locale.t("ui.app.139")} {listId}</span>
+                                <button class="outline-button" onclick={backToLists}><Icon name="left" size={16}/>{$locale.t("ui.app.138")}</button>
+              {:else if view==='playlists'}
+                <div class="filter-group"><label for="playlist-sort">{$locale.t("ui.playlist.sort")}</label><select id="playlist-sort" bind:value={playlistSort} onchange={()=>offset=0}><option value="id">{$locale.t("ui.playlist.sortId")}</option><option value="name">{$locale.t("ui.playlist.sortName")}</option><option value="items">{$locale.t("ui.playlist.sortItems")}</option></select></div>
               {:else if view==='technical'}
                 <div class="filter-group"><span class="filter-label">{$locale.t("ui.app.140")}</span><div class="segmented wrap" role="group" aria-label={$locale.t("ui.app.141")}>{#each techSections as p}<button class:chosen={techSection===p[0]} aria-pressed={techSection===p[0]} onclick={()=>{techSection=p[0];offset=0;}}>{p[1]}</button>{/each}</div></div>
                 {#if techSection==='series'}<div class="filter-group"><label for="tech-metric">{$locale.t("ui.app.023")}</label><select id="tech-metric" bind:value={techMetric} onchange={()=>offset=0}>{#each techMetrics as p}<option value={p[0]}>{p[1]}</option>{/each}</select></div>{/if}
@@ -807,10 +836,19 @@
         {:else if displayResult}
           {#if loading}<div class="timeline-loading" role="status"><span class="spinner"></span>{$locale.t("ui.app.158")}</div>{/if}
           {#if queryError}<div class="notice" role="alert"><Icon name="info" size={16}/><span>{$locale.text(queryError)} {$locale.t("ui.app.159")}</span><button class="outline-button compact" onclick={()=>refreshId++}>{$locale.t("ui.app.016")}</button></div>{/if}
+                    {#if view==='playlists'&&listId===undefined&&resultOwner===profileId&&displayResult.restoreAvailable===true}
+            <section class="panel playlist-restore-banner" aria-label={$locale.t('ui.playlist.restoreOpen')}><div><Icon name="info" size={19}/><p>{$locale.t('ui.playlist.restoreBanner')}</p></div><button class="outline-button" bind:this={restoreTrigger} disabled={busyImport} onclick={()=>restoreOpen=true}><Icon name="refresh" size={16}/>{$locale.t('ui.playlist.restoreOpen')}</button></section>
+          {/if}
+          {#if view==='playlists'&&listId!==undefined}
+            <section class="panel playlist-detail-header"><div class="playlist-heading"><span class="eyebrow">{$locale.t('ui.playlist.localId',{id:listId})}</span><h2 class="playlist-detail-name">{activePlaylistName}</h2>{#if playlistStatus(activePlaylist??undefined,$locale)}<p class="subtle">{playlistStatus(activePlaylist??undefined,$locale)}</p>{/if}{#if typeof activePlaylist?.items==='number'}<span class="count-pill">{$locale.t('ui.playlist.totalItems',{count:activePlaylist.items})}</span>{/if}</div>
+            <p class="subtle playlist-uri">{#if typeof activePlaylist?.uri==='string'&&/^spotify:playlist:[A-Za-z0-9]{22}$/.test(activePlaylist.uri)}{$locale.t('ui.playlist.sourceUri')}: <code>{activePlaylist.uri}</code>{:else}{$locale.t('ui.playlist.noUri')}{/if}</p></section>
+          {/if}
           <Stats items={displayResult.summary || []}/>
           {#if displayResult.note}<div class="data-note"><Icon name="info" size={17}/><p>{displayResult.note}</p></div>{/if}
           {#if view==='technical'&&displayResult.charts?.length}<TechnicalCharts charts={displayResult.charts} {dark}/>{/if}
-          {#if displayResult.rows.length===0}
+                    {#if displayResult.rows.length===0&&view==='playlists'&&(listId!==undefined||q)}
+            <section class="panel playlist-empty"><Empty icon="list" title={listId!==undefined&&displayResult.playlist===null?$locale.t("ui.playlist.notFound"):listId!==undefined&&activePlaylist?.items===0?$locale.t("ui.playlist.emptyTitle"):$locale.t("ui.app.160")} text={listId!==undefined&&displayResult.playlist===null?$locale.t("ui.playlist.notFound"):listId!==undefined&&activePlaylist?.items===0?$locale.t("ui.playlist.emptyText"):$locale.t("ui.playlist.noMatch")}>{#if q}<button class="outline-button" onclick={()=>{search='';q='';offset=0;}}>{$locale.t('ui.app.149')}</button>{/if}</Empty></section>
+          {:else if displayResult.rows.length===0}
             <section class="panel"><Empty icon="folder" title={$locale.t("ui.app.160")} text={$locale.t("ui.app.161")}><button class="outline-button" disabled={busyImport} onclick={startImport}><Icon name="import" size={17}/>{$locale.t("ui.app.069")}</button></Empty></section>
           {:else}
             <section class:panel={!isCards} class="results-section" aria-label={$locale.t("ui.app.162")}>
@@ -833,6 +871,7 @@
       {#if profileId&&(view==='time_machine'||(view==='history'&&historyOrigin?.view==='time_machine'))}
         <div class="insight-view" hidden={view!=='time_machine'}>{#key profileId}<TimeMachineView {profileId} from={view==='time_machine'?from:historyOrigin?.from??''} to={view==='time_machine'?to:historyOrigin?.to??''} media={view==='time_machine'?media:historyOrigin?.media??''} {dark} {refreshId} onPeriod={periodHistory} onDetail={openDetail} {onError}/>{/key}</div>
       {/if}
+      {#if restoreOpen}<PlaylistRestoreDialog {profileId} profileName={currentProfile?.name??""} onClose={closePlaylistRestore} onCommitted={()=>{refreshId++;statusMessage="ui.playlist.done";}}/>{/if}
       {#if updateOpen}<HistoryUpdateDialog {profileId} profileName={currentProfile?.name??""} onClose={closeUpdate} onCommitted={()=>{refreshId++;offset=0;artworkEpoch++;}}/>{/if}
       {#if detail}<DetailDialog onStudio={openStudio} profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} fromAt={detail.fromAt} toAtExclusive={detail.toAtExclusive} scopeQ={detail.scopeQ} {dark} onClose={closeDetail}/>{/if}
       {#if artDialog}<ArtworkDialog profileId={artDialog.profile} title={artDialog.title} identity={artDialog.key} displayLocal={artworks[artworkToken(artDialog.key)]} displayOnline={onlineItemFor(artDialog.key,onlineItems)} {onlineEnabled} {onlineBusy} {onError} onClose={closeArtwork} onUpdated={()=>artworkEpoch++}/>{/if}

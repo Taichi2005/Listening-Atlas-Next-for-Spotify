@@ -6,9 +6,9 @@
 
 **그때 나는 어떤 음악을 자주 들었을까?** Spotify에서 받은 데이터를 내 컴퓨터에서만 관리하는 청취 아카이브로 만들어 보세요. 하루하루의 청취 시간, 반복해서 들은 곡, 개별 재생의 기록까지 살펴볼 수 있습니다. 앱에 Spotify 계정을 연결하거나 API 키를 설정할 필요가 없습니다.
 
-`v0.6.1 · Preview 9` · `5개 언어 지원` · `Windows / macOS / Linux`
+`v0.6.2 · Preview 10` · `5개 언어 지원` · `Windows / macOS / Linux`
 
-**[Preview 9 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
+**[Preview 10 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.2-preview.10)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
 
 ![가상의 5개 언어 테스트 프로필을 사용한 한국어 개요 화면](../demo-language-ko.png)
 
@@ -18,13 +18,13 @@
 
 운영체제에 맞는 ZIP 파일을 선택하세요. GitHub의 **Source code**는 개발용 소스이며 실행 앱이 포함되어 있지 않습니다.
 
-| 운영체제 | Preview 9 파일 | 압축 해제 후 |
+| 운영체제 | Preview 10 파일 | 압축 해제 후 |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.2-preview.10/Listening-Atlas-Next-0.6.2-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
 
-자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9)를 확인하세요.
+자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.2-preview.10)를 확인하세요.
 
 > [!IMPORTANT]
 > 아직 프리뷰 버전입니다. Windows 실행 파일과 Linux 패키지는 서명되지 않았습니다. macOS 앱은 ad-hoc 서명만 적용되었으며 Developer ID 서명과 공증은 없습니다. Windows 실제 데스크톱의 GUI 작동은 확인했지만, macOS 및 Linux 물리 데스크톱의 GUI 실행은 아직 확인하지 못했습니다. Preview 7 Linux CI에서 Xvfb 가상 화면을 통한 25초간의 익명 실행 및 빈 프로필 초기화 후 SQLite `quick_check`를 검증했으나, 이는 실제 데스크톱 테스트와 다릅니다. **운영체제의 보안 기능을 끄지 마세요.**
@@ -152,7 +152,7 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 | **순위** | 재생 시간, 0ms 초과 재생 기록, 30초 이상 재생, 다시 들은 일수, 저장 여부를 비교하고 청취 상세 정보를 엽니다. |
 | **재생 기록** | 날짜·곡명으로 기록을 찾고, 곡 전체의 집계와 개별 이벤트의 출처·상태·사유를 구분해 확인합니다. 시각은 JST입니다. |
 | **라이브러리** | 저장한 곡을 확인합니다. 곡을 저장한 것만으로 재생 횟수에 포함하지 않습니다. |
-| **플레이리스트** | 기록된 목록과 수록곡의 순서를 확인합니다. |
+| **플레이리스트** | 원래 목록 이름이나 곡을 검색하고 저장된 수록 순서대로 확인합니다. |
 | **연도별 돌아보기** | 공식 Wrapped, 사용자가 확인하여 남긴 보충 정보, Next의 달력 연도별 집계를 구분해 봅니다. |
 | **음악 발견** | 저장 목록·플레이리스트·추천 로그에 있지만 일치하는 재생 기록이 없는 곡 또는 오랫동안 듣지 않은 곡을 추천 근거와 함께 찾습니다. |
 | **기술 데이터** | 비트레이트, 데이터 가져온 용량, 출력 경로 등을 단위·관측 건수·대상 건수·누락 여부와 함께 비교합니다. |
@@ -178,6 +178,18 @@ Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 
 4. **이전 범위로**를 선택하면 직전 범위로 돌아가고, **전체 범위로 돌아가기**를 선택하면 현재 날짜·유형 조건의 전체 범위가 표시됩니다.
 
 자동 집계 간격은 62일 이하일 때 일별, 63~126일은 주별(월요일 시작), 127일 이상은 월별입니다. 일본 표준시(JST)를 기준으로 집계하며 자정을 넘긴 재생 시간을 날짜별로 추정 분배하지 않습니다. 실제 측정된 0ms, 기록 없음, 관측 범위 밖, 재생 시간 알 수 없음은 서로 다른 상태입니다. 누락된 값은 0으로 대체하지 않으며 일부 시간이 누락된 기간은 확인된 시간만 합산합니다.
+
+### Preview 10 · 원래 재생목록 이름 복원
+
+새 Account Data 가져오기는 원래 재생목록 이름, 이름이 같지만 서로 다른 목록, 빈 목록을 보존합니다. 원문은 번역하지 않습니다. 원본에 이름이 없거나 이전 프로필의 이름이 아직 복원되지 않은 경우에만 번호로 표시합니다.
+
+이전 프로필에서는 재생목록 화면의 이름 복원 기능에서 동일 계정의 원래 Account Data ZIP을 선택하세요. 수량과 검증 결과를 확인한 뒤 명시적으로 적용합니다. 기존 목록 항목 전체의 정규화된 여섯 필드, 목록 ID, 순서와 중복을 검증하고, 변경·불일치·커밋 전 취소·쓰기 실패 시 기존 목록을 덮어쓰지 않습니다. 목록 메타데이터만 복원하며 재생 기록, 곡과 순서, 표시, 다른 자료 및 설정은 유지합니다. ZIP만으로 계정의 동일성을 기계적으로 보장할 수 없습니다. 이전 데이터의 저장된 항목으로 확인할 수 없는 빈 목록은 추정하지 않고 보류합니다. 실제 재생목록 URI를 추정하지 않으며 Spotify로 요청을 보내거나 데이터를 쓰지 않습니다.
+
+![원래 이름, 동명 별도 목록, 빈 목록, 이름 미제공 번호 표시(합성 네이티브 화면)](../demo-playlists.png)
+
+![원래 이름과 로컬 ID, 추정 Spotify 링크 없음(합성 네이티브 화면)](../demo-playlist-detail.png)
+
+![복원 미리보기 및 원래 계정 자료 확인(익명 모의 UI 예시)](../demo-playlist-restore.png)
 
 ### Preview 9 · 날짜에서 정확한 기록 시각으로
 
@@ -352,6 +364,8 @@ pnpm exec tauri dev
 Preview 8 로컬 검증: Rust 일반 테스트 168건 통과(명시적 제외 4건), 별도의 12만 행 기록 갱신 테스트도 통과. 5개 언어·5개 너비에서 UI 조건 950개, 독립 컴파일 UI 조건 300개와 추가 작업 131개, Studio 레이아웃/언어 조건 25개와 PNG 사례 90개를 통과했습니다. 최종 Windows 네이티브 빌드에서 기존 IPC 응답 26개의 값 83,447개가 일치했고, 격리된 합성 데이터로 실제 파일 대화상자의 ZIP 미리 보기/적용, PNG·CSV·URI 목록 저장 및 취소를 확인했습니다. 공개 테스트와 화면에는 개인 기록이나 실제 외부 커버 이미지 조회를 사용하지 않았습니다. 정확한 CI 및 배포 파일 검증 결과는 Preview 8 릴리스 노트를 참고하세요.
 
 Preview 9 로컬 검증: Rust 일반 테스트 177건 통과(명시적 제외 5건), 별도의 합성 12만 행 기록 갱신 테스트, 기존 IPC 응답 32개의 값 178,626개 Windows 네이티브 비교 모두 통과. 합성 윤일의 일/시간/분 구간, 곡·개별 재생 상세, 원래 확대 범위·선택 복원, 5개 언어, 재시작, 오프라인 동작을 검증했습니다. Studio는 레이아웃/언어 조건 25개, 이름 표시 PNG 90개 및 익명 PNG 5개로 이름 기본 표시, 날짜 숨김, 선택적 익명화, 미리 보기와 저장 일치를 확인했습니다. 최종 독립 UI, CI 및 배포 파일 검증은 Preview 9 릴리스 노트를 참고하세요. 기존 UI 조건 950개와 신규 일별 상세 조건 150개가 통과했으며, 최종 레이아웃 수정 후 신규 150개와 기존 타임라인/확대 회귀 20개를 다시 통과했습니다. 외부 브라우저 요청 및 페이지 오류는 0건입니다.
+
+Preview 10 로컬 검증: Rust 일반 테스트 191건 통과(명시적 제외 6건), 별도의 익명 12만 행 기록 갱신 테스트 및 Preview 9의 변경 없는 Windows 네이티브 IPC 응답 34개·스칼라 값 220,274개 비교가 모두 통과했습니다. 의도적으로 변경된 재생목록 응답, 원래 이름, 동명 별도 ID, 빈 목록/이름 누락, 검색, 다섯 언어, 재시작 및 오프라인 동작을 검증했습니다. 기존 1,100개와 신규 150개 익명 UI 조건도 통과했으며, 최종 독립 UI·CI·배포 패키지 검증 범위는 릴리스 노트를 참고하세요. 이번 복원 기능의 최종 네이티브 파일 선택 확정 및 취소는 아직 검증하지 못했으나 익명 모의 UI와 Rust 트랜잭션 복원 테스트는 통과했습니다.
 
 </details>
 

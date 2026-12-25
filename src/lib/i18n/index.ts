@@ -52,7 +52,7 @@ export function localizePayload<T>(value:T,code:Locale):T{
  }
  return out as T;
 }
-const reverseJa=new Map(Object.entries(dictionaries.ja).filter(([k])=>k.startsWith('data.import.')||k.startsWith('data.error.')).map(([k,v])=>[v,k]));
+const reverseJa=new Map(Object.entries(dictionaries.ja).filter(([k])=>k.startsWith('data.import.')||k.startsWith('data.error.')||k.startsWith('data.playlist.')).map(([k,v])=>[v,k]));
 export function errorMessageKey(value:unknown):string{
  const raw=typeof value==='string'?value:value instanceof Error?value.message:'';
  return isMessageKey(raw)?raw:reverseJa.get(raw)??habitsErrorDescriptor(raw)?.key??dayDetailErrorDescriptor(raw)?.key??analysisErrorDescriptor(raw)?.key??'data.error.generic';

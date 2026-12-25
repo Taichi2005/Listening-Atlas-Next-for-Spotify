@@ -277,6 +277,21 @@ fn year_review(result:&mut Value){
         // Local title/reason interpolation metadata is emitted at its original calculation site.
     }
 }
+
+fn playlist_metadata(r:&mut Value){
+    if r["nameStatus"].as_str()!=Some("known"){
+        if let Some(number)=r["listId"].as_i64(){
+            params(r,"title","data.listening.playlist_number",json!({"number":number}));
+        }
+    }
+    if let Some(key)=match r["nameStatus"].as_str(){
+        Some("known")=>Some("data.listening.playlist_name_known"),
+        Some("missing")=>Some("data.listening.playlist_name_missing"),
+        Some("legacy")=>Some("data.listening.playlist_name_legacy"),
+        _=>None
+    } { put(r,"nameStatusLabel",key); }
+}
+
 pub(super) fn annotate(view:&str,opts:&Value,result:&mut Value){
     if !matches!(view,"overview"|"timeline"|"history"|"rankings"|"library"|"playlists"|"wrapped"|"year_review"|"play_detail"|"track_detail"|"artist_detail"|"album_detail"){return;}
     each(result.get_mut("columns"),label);
@@ -294,9 +309,10 @@ pub(super) fn annotate(view:&str,opts:&Value,result:&mut Value){
         "timeline"=>{each(result.get_mut("rows"),timeline_row);each(result.get_mut("rail"),timeline_row);}
         "history"=>each(result.get_mut("rows"),event),
         "play_detail"|"track_detail"|"artist_detail"|"album_detail"=>{each(result.get_mut("rows"),event);detail(result);}
-        "playlists" if opts["listId"].is_null()=>each(result.get_mut("rows"),|r|{
-            if let Some(number)=r["listId"].as_i64(){params(r,"title","data.listening.playlist_number",json!({"number":number}));}
-        }),
+        "playlists"=>{
+            if opts["listId"].is_null(){each(result.get_mut("rows"),playlist_metadata);}
+            if let Some(r)=result.get_mut("playlist"){if r.is_object(){playlist_metadata(r);}}
+        },
         "wrapped"|"year_review"=>{each(result.get_mut("rows"),wrapped_row);if view=="year_review"{year_review(result);}},
         _=>{}
     }

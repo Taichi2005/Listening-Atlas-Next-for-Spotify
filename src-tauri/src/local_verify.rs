@@ -436,3 +436,91 @@ fn verify_061_isolated_day_detail() {
     assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|v|v=="ok"),"Isolated copy integrity after read");
     println!("Isolated day/hour/minute: independent totals, previous daily timeline, fixed rails, media scope, exact track/play detail, bounded pages and read-only integrity all agree.");
 }
+
+
+/// Repair only an operator-created isolated profile COPY after preview. This is
+/// not an application command, never touches a live DB and is ignored in CI.
+/// All preexisting table schemas/rows and representative analytics must agree;
+/// no names, identifiers or selected file paths are printed.
+#[test]
+#[ignore = "local isolated playlist metadata repair copy only"]
+fn verify_062_isolated_playlist_names() {
+    use rusqlite::{Connection,types::ValueRef};
+    use serde_json::{json, Value};
+    use sha2::{Digest,Sha256};
+    use std::collections::BTreeMap;
+    let path=PathBuf::from(std::env::var_os("ATLAS_PLAYLIST_VERIFY_DB").expect("Dedicated isolated copy required"));
+    assert!(path.file_name().and_then(|v|v.to_str())==Some("atlas-playlist-verify.sqlite3") &&
+        path.parent().and_then(|v|v.file_name()).and_then(|v|v.to_str()).is_some_and(|v|v.starts_with("private-playlist-verify-")),
+        "Only a dedicated isolated backup is accepted");
+    let zip=PathBuf::from(std::env::var_os("ATLAS_PLAYLIST_VERIFY_ZIP").expect("Original selected Account ZIP required"));
+    fn snapshot(c:&Connection)->BTreeMap<String,Vec<u8>>{
+        let mut st=c.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN('playlist_lists','playlist_origin') ORDER BY name").expect("Table manifest");
+        let tables=st.query_map([],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))).expect("Table manifest")
+            .collect::<Result<Vec<_>,_>>().expect("Table manifest");
+        let mut out=BTreeMap::new();
+        for (table,definition) in tables{
+            let mut h=Sha256::new();h.update(definition.as_bytes());
+            let quote=|v:&str|format!("\"{}\"",v.replace('"',"\"\""));
+            let sql=if definition.to_ascii_uppercase().contains("WITHOUT ROWID"){
+                let mut k=c.prepare("SELECT name FROM pragma_table_info(?1) WHERE pk>0 ORDER BY pk").expect("Existing primary key");
+                let keys=k.query_map([&table],|r|r.get::<_,String>(0)).expect("Existing primary key")
+                    .collect::<Result<Vec<_>,_>>().expect("Existing primary key");
+                assert!(!keys.is_empty(),"Primary-key table missing key");
+                format!("SELECT * FROM {} ORDER BY {}",quote(&table),keys.iter().map(|v|quote(v)).collect::<Vec<_>>().join(","))
+            }else{format!("SELECT rowid,* FROM {} ORDER BY rowid",quote(&table))};
+            let mut q=c.prepare(&sql).expect("Existing table readable");
+            let width=q.column_count();let mut rows=q.query([]).expect("Existing table readable");
+            while let Some(row)=rows.next().expect("Existing row readable"){
+                h.update([0xff]);
+                for i in 0..width{
+                    match row.get_ref(i).expect("Existing field readable"){
+                        ValueRef::Null=>h.update([0]),
+                        ValueRef::Integer(n)=>{h.update([1]);h.update(n.to_le_bytes())},
+                        ValueRef::Real(n)=>{h.update([2]);h.update(n.to_bits().to_le_bytes())},
+                        ValueRef::Text(v)=>{h.update([3]);h.update((v.len() as u64).to_le_bytes());h.update(v)},
+                        ValueRef::Blob(v)=>{h.update([4]);h.update((v.len() as u64).to_le_bytes());h.update(v)}
+                    }
+                }
+            }
+            out.insert(table,h.finalize().to_vec());
+        }
+        out
+    }
+    let cases=[("overview",json!({})),("history",json!({"limit":20})),("rankings",json!({"limit":20})),
+        ("library",json!({"limit":20})),("wrapped",json!({})),("year_review",json!({})),
+        ("technical",json!({"section":"quality","limit":20})),("discovery",json!({"section":"new","limit":20}))];
+    let results=|c:&Connection| cases.iter().map(|(v,o)|analysis::query(c,v,o).expect("Existing query")).collect::<Vec<Value>>();
+    let flag=AtomicBool::new(false);let mut progress=|_:u64,_:u64,_:&str|{};
+    let c=storage::connect(&path,false).expect("Open isolated copy");
+    assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|x|x=="ok"));
+    assert!(c.query_row("SELECT count(*) FROM main.sources",[],|r|r.get::<_,i64>(0)).is_ok_and(|x|x==3),"Expected existing three-source profile");
+    let before=snapshot(&c);let before_analyses=results(&c);
+    let item_groups=c.query_row("SELECT count(DISTINCT list_id) FROM playlist_items",[],|r|r.get::<_,i64>(0)).expect("Old list groups");
+    let items=c.query_row("SELECT count(*) FROM playlist_items",[],|r|r.get::<_,i64>(0)).expect("Old item count");
+    let before_query=analysis::query(&c,"playlists",&json!({"limit":200})).expect("Old playlist query");
+    let expected=ingest::playlist_refresh::preview(&c,&zip,&mut progress,&flag).expect("Exact source preview");
+    assert!(expected["items"].as_i64()==Some(items)&&expected["toRestore"].as_i64()==Some(item_groups)&&expected["restorableNamedLists"].as_i64()==Some(item_groups),"Restoration did not identify existing names");
+    assert!(snapshot(&c)==before && results(&c)==before_analyses,"Preview changed an original value");
+    assert!(analysis::query(&c,"playlists",&json!({"limit":200})).is_ok_and(|x|x==before_query),"Preview modified playlist output");
+    drop(c);
+    let mut c=storage::connect(&path,true).expect("Open isolated copy for metadata-only verification");
+    c.pragma_update(None,"temp_store","MEMORY").expect("Temporary staging");
+    let applied=ingest::playlist_refresh::commit(&mut c,&zip,&expected,&mut progress,&flag).expect("Exact source commit");
+    assert!(applied==expected,"Confirmed result changed");
+    assert!(snapshot(&c)==before && results(&c)==before_analyses,"A non-target table or analysis changed");
+    assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|x|x=="ok"));
+    assert!(c.query_row("SELECT count(*) FROM playlist_lists",[],|r|r.get::<_,i64>(0)).is_ok_and(|n|n==item_groups),"Recovered list count");
+    let after=analysis::query(&c,"playlists",&json!({"limit":200})).expect("Restored playlist query");
+    assert!(after["total"].as_i64()==Some(item_groups)&&after["missingNameCount"].as_i64()==Some(0)&&after["restoreAvailable"]==false,"Restored names not visible");
+    let rows=after["rows"].as_array().expect("Restored rows");
+    for r in rows{
+        assert!(r["name"].as_str().is_some_and(|s|!s.trim().is_empty())&&r.get("titleKey").is_none(),"Original name did not survive localization");
+        let id=r["listId"].as_i64().expect("Local list identity");
+        let detail=analysis::query(&c,"playlists",&json!({"listId":id,"limit":40})).expect("Restored list detail");
+        assert!(detail["playlist"]["name"]==r["name"],"Restored list detail name differs");
+    }
+    let again=ingest::playlist_refresh::preview(&c,&zip,&mut progress,&flag).expect("Repeat original preview");
+    assert!(again["noChange"]==true && again["toRestore"].as_i64()==Some(0),"Repeated source would change data");
+    println!("Isolated original Account ZIP: exact matched playlist items; names restored; every preexisting table and representative analytics unchanged; repeat is a no-op. No private values printed.");
+}
