@@ -13,7 +13,7 @@
     <span class="brand-type"><strong>Listening<span> Atlas</span></strong><small>{$locale.t("ui.brand.archive")}</small></span>
   </a>
   <nav aria-label={$locale.t("ui.sidebar.002")}>
-    {#each [$locale.t("ui.model.009"),$locale.t("ui.model.016"),$locale.t("ui.model.022")] as group}
+    {#each [$locale.t("ui.model.009"),$locale.t("ui.model.016"),$locale.t("ui.model.022"),$locale.t("ui.next.nav.create")] as group}
       <div class="nav-group"><div class="nav-caption">{group}</div>
         {#each getViews($locale).filter(v=>v.group===group) as item}
           <button class="nav-link" class:active={current===item.id} aria-current={current===item.id?'page':undefined} onclick={()=>onNavigate(item.id)}>

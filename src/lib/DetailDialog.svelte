@@ -10,8 +10,8 @@
   import EventFacts from './EventFacts.svelte';
   import TechnicalChart from './TechnicalChart.svelte';
   import type {TechnicalChartSpec} from './technical';
-  interface Props {profileId:string;initial:DetailTarget;initialName:string;from:string;to:string;media?:string;dark:boolean;onClose:()=>void}
-  let {profileId,initial,initialName,from,to,media='',dark,onClose}:Props=$props();
+  interface Props {profileId:string;initial:DetailTarget;initialName:string;from:string;to:string;media?:string;dark:boolean;onClose:()=>void;onStudio?:(period:{from:string;to:string})=>void}
+  let {profileId,initial,initialName,from,to,media='',dark,onClose,onStudio}:Props=$props();
   let dialog:HTMLDialogElement;
   let body:HTMLDivElement;
   let target=$state<DetailTarget>(untrack(()=>initial));
@@ -71,7 +71,7 @@
   const categoryNames:Record<string,string>=$derived({platform:$locale.t("ui.detail-dialog.006"),reasonStart:$locale.t("ui.detail-dialog.007"),reasonEnd:$locale.t("ui.detail-dialog.008"),skipped:$locale.t("ui.detail-dialog.009"),shuffle:$locale.t("ui.detail-dialog.010"),offline:$locale.t("ui.detail-dialog.011"),tracks:$locale.t("ui.app.127"),artists:$locale.t("ui.app.128"),albums:$locale.t("ui.app.129")});
 </script>
 <dialog class="detail-dialog" bind:this={dialog} aria-labelledby="detail-title" onclose={onClose}>
-  <header class="detail-header"><div><span class="eyebrow">{$locale.t("ui.detail-dialog.012")}</span><h2 id="detail-title" tabindex="-1">{$locale.read((detailLabel(target.view)))}</h2><p>{$locale.read((displayData?.subject?.title||displayData?.subject?.artist||displayData?.subject?.album||(displayData?.event?titleText(displayData.event):initialName)))}</p></div><div class="detail-header-actions">{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>{$locale.t("ui.detail-dialog.013")}</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>{$locale.t("ui.detail-dialog.014")}</button></div></header>
+  <header class="detail-header"><div><span class="eyebrow">{$locale.t("ui.detail-dialog.012")}</span><h2 id="detail-title" tabindex="-1">{$locale.read((detailLabel(target.view)))}</h2><p>{$locale.read((displayData?.subject?.title||displayData?.subject?.artist||displayData?.subject?.album||(displayData?.event?titleText(displayData.event):initialName)))}</p></div><div class="detail-header-actions">{#if onStudio}<button class="outline-button" onclick={()=>onStudio?.({from:all?"":from,to:all?"":to})}><Icon name="studio" size={16}/>{$locale.t("ui.next.studio.entry")}</button>{/if}{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>{$locale.t("ui.detail-dialog.013")}</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>{$locale.t("ui.detail-dialog.014")}</button></div></header>
   <div class="detail-body" bind:this={body}>
     {#if loading&&!displayData}<div class="loading-panel"><span class="spinner"></span>{$locale.t("ui.detail-dialog.015")}</div>{/if}
     {#if error}<div class="notice" role="alert"><Icon name="info" size={17}/><span>{$locale.text(error)}</span><button class="outline-button compact" onclick={()=>load(true)}>{$locale.t("ui.app.016")}</button></div>{/if}

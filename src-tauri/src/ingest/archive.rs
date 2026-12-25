@@ -7,6 +7,7 @@ use std::{
     sync::atomic::AtomicBool,
 };
 use zip::ZipArchive;
+use sha2::{Digest, Sha256};
 pub(super) const MAX_TOTAL: u64 = 1024 * 1024 * 1024;
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 const MAX_ZIP: u64 = 384 * 1024 * 1024;
@@ -227,7 +228,52 @@ fn inventory(f: &mut File, len: u64, cancel: &AtomicBool) -> R<Vec<Member>> {
     Ok(members)
 }
 pub(super) fn open(path: &Path, cancel: &AtomicBool) -> R<Archive> {
-    let mut f = File::open(path).map_err(|_| "選んだZIPを開けませんでした。".to_string())?;
+    let f = File::open(path).map_err(|_| "選んだZIPを開けませんでした。".to_string())?;
+    open_file(f, cancel)
+}
+fn fingerprint(f: &mut File, cancel: &AtomicBool) -> R<String> {
+    let meta = io(f.metadata())?;
+    if !meta.is_file() || !(22..=MAX_ZIP).contains(&meta.len()) {
+        return Err(invalid());
+    }
+    io(f.seek(SeekFrom::Start(0)))?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    let mut bytes = 0u64;
+    loop {
+        check(cancel)?;
+        let n = io(f.read(&mut buf))?;
+        if n == 0 { break; }
+        bytes += n as u64;
+        if bytes > meta.len() || bytes > MAX_ZIP { return Err(invalid()); }
+        hasher.update(&buf[..n]);
+    }
+    if bytes != meta.len() || io(f.metadata())?.len() != bytes { return Err(invalid()); }
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+pub(super) fn open_hashed(path: &Path, cancel: &AtomicBool) -> R<(Archive,String)> {
+    // On Windows hold a read-sharing-only handle for the complete hash/
+    // extraction/hash cycle, denying concurrent write/delete opens. Other
+    // platforms still use the same handle, CRCs and before/after digests.
+    let mut opts = std::fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        opts.share_mode(1); // FILE_SHARE_READ
+    }
+    let mut f = opts.open(path).map_err(|_| "選んだZIPを開けませんでした。".to_string())?;
+    let hash = fingerprint(&mut f, cancel)?;
+    let a = open_file(f, cancel)?;
+    Ok((a, hash))
+}
+pub(super) fn verify_hash(mut file: File, expected: &str, cancel: &AtomicBool) -> R<()> {
+    if fingerprint(&mut file, cancel)? != expected {
+        return Err("data.import.historyArchiveChanged".into());
+    }
+    Ok(())
+}
+fn open_file(mut f: File, cancel: &AtomicBool) -> R<Archive> {
     let meta = io(f.metadata())?;
     if !meta.is_file() {
         return Err(invalid());

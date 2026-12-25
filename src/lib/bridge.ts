@@ -45,3 +45,12 @@ export const putWrappedNote=(id:string,year:number,category:string,rank:number,l
 export const removeWrappedNote=(id:string,year:number,category:string,rank:number)=>invoke<void>('remove_wrapped_note',{id,year,category,rank});
 
 export const openWrappedEvidence=(kind:'club'|'role')=>invoke<void>('open_wrapped_evidence',{kind});
+
+// Preview and confirmation are separate IPC actions. No profile mutation on preview.
+export const previewHistoryUpdate=(id:string,lang=currentLocale().code)=>invoke<string|null>('preview_history_update',{id,locale:lang});
+export const applyHistoryUpdate=(id:string,token:string)=>invoke<string>('apply_history_update',{id,token});
+export const discardHistoryUpdate=(id:string,token:string)=>invoke<void>('discard_history_update',{id,token});
+/** Save an already-rendered local PNG only after the user selects a destination. */
+export const saveStudioImage=(dataUrl:string,lang=currentLocale().code)=>invoke<{saved:true}|null>('save_studio_image',{dataUrl,locale:lang});
+/** Rust regenerates the same deterministic list and checks every URI and order before saving. */
+export const saveMix=(id:string,opts:Record<string,unknown>,format:'csv'|'uris',expectedUris:string[],lang=currentLocale().code)=>invoke<{saved:true}|null>('save_mix',{id,opts,format,expectedUris,locale:lang});

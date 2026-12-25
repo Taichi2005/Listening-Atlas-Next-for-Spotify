@@ -5,6 +5,10 @@ use serde_json::Value;
 mod artwork_keys;
 mod coverage;
 mod discovery;
+mod habits;
+mod time_machine;
+mod retention;
+mod mix;
 mod listening;
 mod technical;
 
@@ -13,6 +17,10 @@ pub fn query(c: &Connection, view: &str, opts: &Value) -> Result<Value, String> 
         return Err("条件はオブジェクトで指定してください。".to_string());
     }
     let mut result = match view {
+        "habits" => habits::query(c, opts),
+        "time_machine" => time_machine::query(c, opts),
+        "retention" => retention::query(c, opts),
+        "mix" => mix::query(c, opts),
         "technical" => technical::query(c, opts),
         "coverage" => coverage::query(c, opts),
         "discovery" => discovery::query(c, opts),

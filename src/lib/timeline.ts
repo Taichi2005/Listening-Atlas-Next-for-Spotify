@@ -3,7 +3,7 @@ import type {Summary,Column} from './model';
 import {number,validDate} from './model';
 export type Grain='auto'|'month'|'week'|'day';
 export type ResolvedGrain=Exclude<Grain,'auto'>;
-export type DayRange={from:string;to:string};
+export type DayRange={from:string;to:string}; export type TimelineSelection={range:DayRange;grain:Grain;month?:string}; export type TimelineBookmark={selection:TimelineSelection;trail:TimelineSelection[]};
 export type BucketStatus='known'|'partial'|'unknown'|'empty'|'outside';
 export interface Bucket extends DayRange {
   key:string; ms:number|null; plays:number; events:number; zero:number; missing:number;

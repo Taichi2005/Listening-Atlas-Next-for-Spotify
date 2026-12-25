@@ -38,6 +38,10 @@ jobs:
           pnpm run build
       - name: Native unit tests with synthetic data only
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Large anonymous history update (120k records)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib ingest::history_update::tests::large_anonymous_snapshot_preserves_100k_and_adds_20k -- --ignored --exact
+      - name: Verify documentation package references
+        run: python -B scripts/test_readme_links.py
       - name: Build Windows portable executable
         if: runner.os == 'Windows'
         run: node scripts/native-build.mjs portable

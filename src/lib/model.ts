@@ -1,5 +1,5 @@
 import {t,currentLocale} from "./i18n";
-export type View = 'overview' | 'rankings' | 'history' | 'library' | 'playlists' | 'wrapped' | 'technical' | 'discovery';
+export type View = 'overview' | 'rankings' | 'history' | 'library' | 'playlists' | 'wrapped' | 'technical' | 'discovery' | 'habits' | 'time_machine' | 'retention' | 'mix' | 'studio';
 export type Cell = string | number | boolean | null | undefined;
 export interface Row { [key: string]: unknown }
 export interface Column { key: string; label: string; format?: string }
@@ -38,7 +38,7 @@ export function formatCell(value: unknown, format?: string, key?:string): string
 }
 export function summaryText(s: Summary): string {
   if (s.value == null) return '—';
-  if (s.unit === 'ms' && typeof s.value === 'number') return duration(s.value);
+  if (s.unit === 'ms' && typeof s.value === 'number') return s.value<0 ? '−'+duration(Math.abs(s.value)) : duration(s.value);
   return formatCell(s.value) + (s.unit ? ` ${s.unit}` : '');
 }
 export function trackId(row: Row): string | undefined {
@@ -74,7 +74,12 @@ export const views: {id: View; label: string; icon: string; desc: string; group:
   {id:'playlists', label:"ui.app.139", icon:'list', desc:"ui.model.017", group:"ui.model.016"},
   {id:'wrapped', label:"ui.model.018", icon:'wrapped', desc:"ui.model.019", group:"ui.model.016"},
   {id:'discovery', label:"ui.model.020", icon:'discover', desc:"ui.model.021", group:"ui.model.022"},
-  {id:'technical', label:"ui.import-result-summary.009", icon:'technical', desc:"ui.model.023", group:"ui.model.022"}
+  {id:'technical', label:"ui.import-result-summary.009", icon:'technical', desc:"ui.model.023", group:"ui.model.022"},
+  {id:'habits',label:'ui.next.nav.habits',icon:'rhythm',desc:'ui.next.nav.habits.desc',group:'ui.model.009'},
+  {id:'time_machine',label:'ui.next.nav.time',icon:'compare',desc:'ui.next.nav.time.desc',group:'ui.model.009'},
+  {id:'retention',label:'ui.next.nav.retention',icon:'return',desc:'ui.next.nav.retention.desc',group:'ui.model.022'},
+  {id:'mix',label:'ui.next.nav.mix',icon:'mix',desc:'ui.next.nav.mix.desc',group:'ui.next.nav.create'},
+  {id:'studio',label:'ui.next.nav.studio',icon:'studio',desc:'ui.next.nav.studio.desc',group:'ui.next.nav.create'}
 ];
 
 

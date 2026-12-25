@@ -6,6 +6,8 @@ mod online_artwork;
 mod online_permissions;
 mod provider_state;
 mod storage;
+mod exports;
+mod history_updates;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -68,6 +70,7 @@ struct Atlas {
     root: PathBuf,
     _instance: std::fs::File,
     jobs: Jobs,
+    history_updates: history_updates::Updates,
     online: Arc<online_artwork::OnlineArtwork>,
     online_permissions: Arc<online_permissions::OnlinePermissions>,
     provider_state: Arc<provider_state::ProviderState>,
@@ -289,6 +292,32 @@ fn start_import_job(
     kind: ImportKind,
     state: &Atlas,
 ) -> Result<Option<String>, String> {
+    start_profile_job(id, state, "取込が完了しました", move |progress, flag| {
+        let mut c = storage::connect(&db, true)?;
+        match kind {
+            ImportKind::Full => ingest::import(&mut c, &paths, progress, flag),
+            ImportKind::Wrapped => {
+                progress(0, 0, "Wrappedの元資料を確認しています…");
+                let mut r = ingest::refresh_wrapped(&mut c, &paths[0], flag)?;
+                r["kind"] = serde_json::json!("wrapped_refresh");
+                Ok(r)
+            }
+            ImportKind::Technical => {
+                let mut r = ingest::refresh_technical(&mut c, &paths[0], progress, flag)?;
+                r["kind"] = serde_json::json!("technical_refresh");
+                Ok(r)
+            }
+        }
+    }).map(Some)
+}
+type JobProgress<'a> = dyn FnMut(u64,u64,&str) + 'a;
+/// All import/update workers share the same profile and global concurrency gate.
+fn start_profile_job(
+    id: String,
+    state: &Atlas,
+    done_label:&'static str,
+    operation: impl FnOnce(&mut JobProgress<'_>, &AtomicBool) -> Result<Value,String> + Send + 'static,
+) -> Result<String,String> {
     let job = Uuid::new_v4().to_string();
     let jobs = state.jobs.clone();
     let flag = Arc::new(AtomicBool::new(false));
@@ -340,21 +369,7 @@ fn start_import_job(
             }
         };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut c = storage::connect(&db, true)?;
-            match kind {
-                ImportKind::Full => ingest::import(&mut c, &paths, &mut progress, &flag),
-                ImportKind::Wrapped => {
-                    progress(0, 0, "Wrappedの元資料を確認しています…");
-                    let mut r = ingest::refresh_wrapped(&mut c, &paths[0], &flag)?;
-                    r["kind"] = serde_json::json!("wrapped_refresh");
-                    Ok(r)
-                }
-                ImportKind::Technical => {
-                    let mut r = ingest::refresh_technical(&mut c, &paths[0], &mut progress, &flag)?;
-                    r["kind"] = serde_json::json!("technical_refresh");
-                    Ok(r)
-                }
-            }
+            operation(&mut progress, &flag)
         }))
         .unwrap_or_else(|_| Err("取込処理が中断されました。".into()));
         if let Ok(mut list) = jobs.lock() {
@@ -362,7 +377,7 @@ fn start_import_job(
                 match result {
                     Ok(value) => {
                         e.info.phase = "done".into();
-                        e.info.localize_label("取込が完了しました");
+                        e.info.localize_label(done_label);
                         e.info.result = Some(value)
                     }
                     Err(_) if flag.load(Ordering::Acquire) => {
@@ -378,7 +393,7 @@ fn start_import_job(
             }
         }
     });
-    Ok(Some(job))
+    Ok(job)
 }
 fn wrapped_evidence_url(kind: &str) -> Result<&'static str, String> {
     match kind {
@@ -749,6 +764,7 @@ pub fn run() {
                 root,
                 _instance: instance,
                 jobs: Default::default(),
+                history_updates: Default::default(),
                 online,
                 online_permissions: Default::default(),
                 provider_state,
@@ -774,6 +790,11 @@ pub fn run() {
             job_status,
             cancel_job,
             pick_and_import,
+            history_updates::preview_history_update,
+            history_updates::apply_history_update,
+            history_updates::discard_history_update,
+            exports::save_studio_image,
+            exports::save_mix,
             pick_and_refresh_wrapped,
             pick_and_refresh_technical,
             put_wrapped_note,

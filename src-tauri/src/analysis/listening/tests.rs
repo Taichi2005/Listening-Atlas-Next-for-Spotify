@@ -332,3 +332,23 @@ fn same_uri_metadata_uses_one_actual_history_row_and_year_detail_keys() {
     );
     assert_eq!(w["local"]["albums"][0]["detailKey"]["view"], "album_detail");
 }
+
+#[test]
+fn studio_rank_by_30_seconds_keeps_other_group_totals() {
+    let c=fixture();
+    insert(&c,"extended",0,Some(30_000),Some("test:a"),Some("Earlier"));
+    insert(&c,"extended",1,Some(1_001),Some("test:a"),Some("Later"));
+    insert(&c,"extended",2,Some(29_999),Some("test:b"),Some("Earlier"));
+    insert(&c,"extended",3,Some(31_000),Some("test:c"),Some("Another"));
+    insert(&c,"extended",4,Some(31_000),Some("test:c"),Some("Another"));
+    let v=read(&c,"rankings",json!({"metric":"plays30"}));
+    assert_eq!(v["total"],2);
+    assert_eq!(v["rows"][0]["uri"],"test:c");
+    assert_eq!(v["rows"][0]["plays30"],2);
+    let v=read(&c,"rankings",json!({"metric":"plays30","q":"Earlier"}));
+    assert_eq!(v["total"],1);
+    assert_eq!(v["rows"][0]["uri"],"test:a");
+    assert_eq!(v["rows"][0]["plays30"],1);
+    assert_eq!(v["rows"][0]["plays"],2);
+    assert_eq!(v["rows"][0]["ms"],31_001);
+}

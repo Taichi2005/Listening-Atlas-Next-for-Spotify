@@ -13,10 +13,17 @@
   import TimelineExplorer from './lib/TimelineExplorer.svelte';
   import DetailDialog from './lib/DetailDialog.svelte';
   import YearReview from './lib/YearReview.svelte';
+  import HabitsView from './lib/HabitsView.svelte';
+  import TimeMachineView from './lib/TimeMachineView.svelte';
+  import RetentionView from './lib/RetentionView.svelte';
+  import MixView from './lib/MixView.svelte';
+  import HistoryUpdateDialog from './lib/HistoryUpdateDialog.svelte';
+  import AtlasStudio from './lib/studio/AtlasStudio.svelte';
+  import type {Period} from './lib/advanced';
   import {type DetailTarget,type DetailOpen} from './lib/detail';
   import TechnicalCharts from './lib/TechnicalCharts.svelte';
   import ImportResultSummary from './lib/ImportResultSummary.svelte';
-  import {dayEpoch,epochDay,DAY} from './lib/timeline';
+  import {dayEpoch,epochDay,DAY,type TimelineBookmark} from './lib/timeline';
   import DiscoveryCards from './lib/DiscoveryCards.svelte';
   import ArtworkDialog from './lib/ArtworkDialog.svelte';
   import ArtworkNetworkSettings from './lib/ArtworkNetworkSettings.svelte';
@@ -33,6 +40,14 @@
   let createInput = $state<HTMLInputElement>();
   let createTrigger = $state<HTMLButtonElement>();
   let importTrigger = $state<HTMLButtonElement>();
+  let updateTrigger=$state<HTMLButtonElement>();
+  let updateOpen=$state(false);
+  let periodJump=$state(false);
+  let studioRange=$state<Period|null>(null);
+    let studioOrigin=$state<{view:View;from:string;to:string;preset:string;scroll:number;detail:typeof detail;offset:number;search:string;q:string;media:string;group:string;metric:string;sort:string;listId:number|undefined;year:string;historyUri:string;historyLabel:string;periodJump:boolean;historyOrigin:typeof historyOrigin;playlistReturn:typeof playlistReturn;timeline:TimelineBookmark|null}|null>(null);
+  let timelineBookmark=$state<TimelineBookmark|null>(null);
+  let timelineRestore=$state<TimelineBookmark|null>(null);let studioYearRestore=$state<string|undefined>();
+  let pendingStudioReturn:{view:View;profile:string;scroll:number}|null=null;
   let view = $state<View>('overview');
   let result = $state<Result | null>(null);
   let displayResult=$derived($locale.localize(result));
@@ -58,10 +73,11 @@
   let historyOrigin=$state<{
     view:View;offset:number;search:string;q:string;from:string;to:string;preset:string;media:string;
     group:string;metric:string;sort:string;listId:number|undefined;year:string;historyUri:string;historyLabel:string;
-    playlistReturn:{offset:number;search:string;q:string}|null;
+    playlistReturn:{offset:number;search:string;q:string}|null;scroll?:number;trigger?:HTMLElement;
   }|null>(null);
   let playlistReturn=$state<{offset:number;search:string;q:string}|null>(null);
   let media = $state('');
+  let coverageMedia=$derived(coverageScope==='technical'?'':view==='retention'?'music':media);
   let group = $state('track');
   let metric = $state('plays');
   let sort = $state('newest');
@@ -119,12 +135,12 @@
   let systemDark = $state(false);
   let dark = $derived(theme==='dark' || (theme==='system' && systemDark));
   let meta = $derived(getViews($locale).find(v=>v.id===view)!);
-  let temporal = $derived(['overview','rankings','history','technical'].includes(view));
+  let temporal = $derived(['overview','rankings','history','technical','habits','retention'].includes(view));
   let searchable = $derived(['rankings','history','library','playlists'].includes(view));
   let dateError = $derived(!validDate(from)||!validDate(to)||(from&&to&&from>to) ? $locale.t("ui.app.001") : '');
   let currentProfile = $derived(profileList.find(p=>p.id===profileId));
   let jobRunning = $derived(Boolean(jobId && (!job || job.phase==='running')));
-  let busyImport = $derived(picking||jobRunning);
+  let busyImport = $derived(picking||jobRunning||updateOpen);
   let canTrack = $derived(view==='history'||view==='library'||(view==='wrapped'&&wrappedRawOpen)||(view==='rankings'&&group==='track')||(view==='playlists'&&listId!==undefined));
   let onlinePage = $derived(canTrack || (view==='rankings'&&group==='album') || (view==='discovery'&&discoverySection!=='evaluation'));
   let displayLimit = $derived(onlineEnabled&&prefOwner===profileId&&onlinePage&&!widePaused?8:pageSize);
@@ -187,7 +203,7 @@
   });
   $effect(()=>{
     const id=profileId,v=view,version=refreshId;
-    if(!id||v==='overview'||(v==='wrapped'&&!wrappedRawOpen)){requestSeq++;result=null;loading=false;queryError='';return;}
+    if(!id||['overview','habits','time_machine','retention','mix','studio'].includes(v)||(v==='wrapped'&&!wrappedRawOpen)){requestSeq++;result=null;loading=false;queryError='';return;}
     const opts:Record<string,unknown>={offset,limit:displayLimit};
     if(temporal){
       if(dateError){requestSeq++;result=null;loading=false;queryError='';return;}
@@ -203,7 +219,7 @@
     untrack(()=>{void refresh(id,v,opts,version);});
   });
   $effect(()=>{
-    const id=profileId,scope=coverageScope,kind=scope==='listening'?media:'',revision=refreshId;
+    const id=profileId,scope=coverageScope,kind=coverageMedia,revision=refreshId;
     void loadCoverage(id,scope,kind,revision);
   });
   async function loadCoverage(id:string,scope:'listening'|'technical',kind:string,_revision:number){
@@ -497,7 +513,7 @@
       const response=await query(id,v,opts);
       if(seq!==requestSeq||disposed)return;
       if(!response||!Array.isArray(response.rows)||!Array.isArray(response.columns))throw new Error('Invalid response');
-      shownQuery={id,view:v,signature};resultOwner=id;result=response as Result;
+      shownQuery={id,view:v,signature};resultOwner=id;result=response as Result;void restoreStudioScroll();
       if(v==='wrapped' && Array.isArray(response.years))wrappedYears=response.years;
       if(response.total>0 && opts.offset && response.rows.length===0){offset=0;}
     }catch{if(seq===requestSeq&&!disposed)queryError=message("ui.app.047");}
@@ -505,7 +521,7 @@
   }
   function navigate(next:View){
     if(next===view)return;
-    detail=null;wrappedRawOpen=false;
+    detail=null;wrappedRawOpen=false;periodJump=false;studioRange=null;studioOrigin=null;timelineBookmark=null;timelineRestore=null;studioYearRestore=undefined;pendingStudioReturn=null;
     if(view==='technical'||next==='technical'){
       if(view==='technical'){technicalPeriod={from,to,preset};({from,to,preset}=listeningPeriod);}
       else{listeningPeriod={from,to,preset};({from,to,preset}=technicalPeriod);}
@@ -517,7 +533,7 @@
   }
   function changeProfile(id:string){
     if(busyImport||id===profileId)return;
-    detail=null;wrappedRawOpen=false;
+    detail=null;wrappedRawOpen=false;periodJump=false;studioRange=null;studioOrigin=null;timelineBookmark=null;timelineRestore=null;studioYearRestore=undefined;pendingStudioReturn=null;
     artRequest++;artworks={};manualReady=false;clearOnlineView();clearImageCache(id);widePaused=false;resultOwner='';artDialog=null;
     prefRequest++;prefOwner='';onlineEnabled=false;prefLoading=true;prefSaving=false;
     historyUri='';historyLabel='';historyOrigin=null;playlistReturn=null;
@@ -556,11 +572,11 @@
   function backToLists(){const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;window.scrollTo({top:0,behavior:'instant'});}
   const openDetail:DetailOpen=(target,row,trigger,range)=>{
     if(!profileId)return;
-    detail={profile:profileId,target:{view:target.view,opts:{...target.opts}},name:titleText(row),from:range?.from??(temporal?from:''),to:range?.to??(temporal?to:''),media:temporal&&view!=='technical'?media:'',trigger};
+    detail={profile:profileId,target:{view:target.view,opts:{...target.opts}},name:titleText(row),from:range?.from??(temporal?from:''),to:range?.to??(temporal?to:''),media:range?.media??(temporal&&view!=='technical'?media:''),trigger};
   };
   async function closeDetail(){
     const trigger=detail?.trigger;detail=null;await tick();
-    if(trigger?.isConnected)trigger.focus({preventScroll:true});
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});else document.getElementById("main")?.focus({preventScroll:true});
   }
   async function startLimited(kind:'wrapped'|'technical'){
     if(!profileId||busyImport)return;
@@ -610,9 +626,34 @@
     finally{pendingMarks=pendingMarks.filter(k=>k!==key);}
   }
   const onError=(message:string)=>{statusMessage=message;};
-  function clearHistoryJump(){historyUri='';historyLabel='';historyOrigin=null;search='';q='';offset=0;}
+  function clearHistoryJump(){periodJump=false;historyUri='';historyLabel='';historyOrigin=null;search='';q='';offset=0;}
+  async function closeUpdate(){updateOpen=false;await tick();updateTrigger?.focus({preventScroll:true});}
+  function periodHistory(range:Period){
+    const origin={view,offset,search,q,from,to,preset,media,group,metric,sort,listId,year,historyUri,historyLabel,playlistReturn,scroll:window.scrollY,trigger:document.activeElement instanceof HTMLElement?document.activeElement:undefined};
+    navigate('history');historyOrigin=origin;periodJump=true;
+    from=range.from;to=range.to;if(range.media!==undefined)media=range.media;preset='custom';historyLabel='period';sort='newest';offset=0;
+  }
+  function openStudio(range:Period){
+    const origin={view,from,to,preset,scroll:window.scrollY,detail,offset,search,q,media,group,metric,sort,listId,year,historyUri,historyLabel,periodJump,historyOrigin,playlistReturn,timeline:timelineBookmark};
+    navigate('studio');studioOrigin=origin;studioRange=range;
+  }
+  async function returnStudio(){
+    const source=studioOrigin;if(!source)return;
+    navigate(source.view);from=source.from;to=source.to;preset=source.preset;detail=source.detail;
+    offset=source.offset;search=source.search;q=source.q;media=source.media;group=source.group;metric=source.metric;sort=source.sort;listId=source.listId;year=source.year;historyUri=source.historyUri;historyLabel=source.historyLabel;periodJump=source.periodJump;historyOrigin=source.historyOrigin;playlistReturn=source.playlistReturn;
+    timelineRestore=source.timeline;studioYearRestore=source.year;
+    pendingStudioReturn={view:source.view,profile:profileId,scroll:source.scroll};
+    await tick();window.scrollTo({top:source.scroll,behavior:'instant'});
+    if(!detail)document.getElementById('main')?.focus({preventScroll:true});
+  }
+  async function restoreStudioScroll(){
+    const request=pendingStudioReturn;if(!request||request.view!==view||request.profile!==profileId)return;
+    await tick();
+    if(request!==pendingStudioReturn||request.view!==view||request.profile!==profileId)return;
+    pendingStudioReturn=null;window.scrollTo({top:request.scroll,behavior:'instant'});
+  }
   function findLocal(row:Row){
-    const origin={view,offset,search,q,from,to,preset,media,group,metric,sort,listId,year,historyUri,historyLabel,playlistReturn};
+    const origin={view,offset,search,q,from,to,preset,media,group,metric,sort,listId,year,historyUri,historyLabel,playlistReturn,scroll:window.scrollY,trigger:document.activeElement instanceof HTMLElement?document.activeElement:undefined};
     const id=trackId({uri:row.uri}),name=titleText(row);
     navigate('history');historyOrigin=origin;
     from='';to='';preset='all';media='';sort='newest';offset=0;
@@ -621,11 +662,11 @@
     historyLabel=name;
     window.scrollTo({top:0,behavior:'instant'});
   }
-  function returnHistory(){
+  async function returnHistory(){
     const previous=historyOrigin;if(!previous)return;
     navigate(previous.view);offset=previous.offset;search=previous.search;q=previous.q;from=previous.from;to=previous.to;preset=previous.preset;media=previous.media;
     group=previous.group;metric=previous.metric;sort=previous.sort;listId=previous.listId;year=previous.year;historyUri=previous.historyUri;historyLabel=previous.historyLabel;playlistReturn=previous.playlistReturn;
-    historyOrigin=null;window.scrollTo({top:0,behavior:'instant'});
+    historyOrigin=null;await tick();window.scrollTo({top:previous.scroll??0,behavior:'instant'});if(previous.trigger?.isConnected)previous.trigger.focus({preventScroll:true});
   }
 </script>
 
@@ -651,6 +692,7 @@
           </select>
           <button bind:this={createTrigger} aria-label={$locale.t("ui.app.067")} title={$locale.t("ui.app.067")} class="icon-button" aria-expanded={creating} disabled={busyImport||profilesLoading} onclick={showCreate}><Icon name="plus" size={19}/></button>
         </div>
+        <button bind:this={updateTrigger} class="outline-button safe-update-entry" disabled={!profileId||busyImport} onclick={()=>updateOpen=true}><Icon name="refresh" size={16}/><span>{$locale.t('ui.next.update.open')}</span></button>
         <button bind:this={importTrigger} class="primary-button" disabled={!profileId||busyImport} onclick={startImport}><Icon name="import" size={18}/><span>{picking?$locale.t("ui.app.068"):$locale.t("ui.app.069")}</span></button>
       </div>
     </header>
@@ -682,7 +724,7 @@
       {/if}
       {#if statusMessage}<div class="notice" role="status"><Icon name="info" size={19}/><span>{$locale.text(statusMessage)}</span><button class="icon-button" aria-label={$locale.t("ui.app.085")} onclick={()=>statusMessage=''}><Icon name="close" size={16}/></button></div>{/if}
       <section class="page-intro">
-        <div class="intro-text"><div class="eyebrow page-index"><span class="tiny-diamond"></span> {meta.group.toUpperCase()} / 0{views.findIndex(v=>v.id===view)+1}</div><h1>{meta.label}</h1><p>{meta.desc}</p></div>
+        <div class="intro-text"><div class="eyebrow page-index"><span class="tiny-diamond"></span> {meta.group.toUpperCase()} / {String(views.findIndex(v=>v.id===view)+1).padStart(2,'0')}</div><h1>{meta.label}</h1><p>{meta.desc}</p></div>
         {#if currentProfile}<span class="profile-badge"><Icon name="shield" size={16}/>{currentProfile.name} {$locale.t("ui.app.086")}</span>{/if}
       </section>
       {#if profilesLoading}
@@ -700,9 +742,16 @@
           {/each}
         </div>
       {:else}
-        <ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={$locale.text(prefError)} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} found={onlineFound} missing={onlineMissing} ambiguous={onlineAmbiguous} deferred={onlineDeferred} pause={networkPause} checkError={$locale.text(pauseCheckError)} wide={widePaused} {resuming} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={retryOnlineArtwork} onWide={changeWide}/>
-        {#if view==='wrapped'}
-          <YearReview {profileId} {refreshId} {busyImport} onRefresh={()=>startLimited('wrapped')} onDetail={openDetail} onYearChange={y=>{year=y;offset=0;}} onRawToggle={value=>{wrappedRawOpen=value;offset=0;}} onRawPage={delta=>offset=Math.max(0,offset+delta*displayLimit)} raw={displayResult} rawLoading={loading} rawError={$locale.text(queryError)} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} onFind={findLocal} onRawRetry={()=>refreshId++}/>
+        {#if !['habits','time_machine','retention','mix','studio'].includes(view)}<ArtworkNetworkSettings enabled={onlineEnabled&&prefOwner===profileId} loading={prefLoading} saving={prefSaving} error={$locale.text(prefError)} {retryOff} count={onlineCount} total={onlineTotal} failures={onlineFailures} found={onlineFound} missing={onlineMissing} ambiguous={onlineAmbiguous} deferred={onlineDeferred} pause={networkPause} checkError={$locale.text(pauseCheckError)} wide={widePaused} {resuming} busy={onlineBusy} activePage={onlinePage} onToggle={toggleOnline} onRetry={retryOnlineArtwork} onWide={changeWide}/>{/if}
+        {#if view==='studio'}
+          {#if studioOrigin}<button class="outline-button studio-return" onclick={returnStudio}><Icon name="left" size={16}/>{$locale.t("ui.app.152")}</button>{/if}
+          {#key profileId}<AtlasStudio {profileId} from={studioRange?.from??from} to={studioRange?.to??to} {media} {dark} {refreshId} {onError}/>{/key}
+        {:else if view==='time_machine'}
+          <!-- Kept mounted below while viewing a linked history period. -->
+        {:else if view==='mix'}
+          <div class="insight-view">{#key profileId}<MixView {profileId} from="" to="" media="music" {dark} {refreshId} onDetail={openDetail} {onError}/>{/key}</div>
+        {:else if view==='wrapped'}
+          <YearReview initialYear={studioYearRestore} onStudio={openStudio} {profileId} {refreshId} {busyImport} onRefresh={()=>startLimited('wrapped')} onDetail={openDetail} onYearChange={y=>{year=y;offset=0;void restoreStudioScroll();}} onRawToggle={value=>{wrappedRawOpen=value;offset=0;}} onRawPage={delta=>offset=Math.max(0,offset+delta*displayLimit)} raw={displayResult} rawLoading={loading} rawError={$locale.text(queryError)} {artworks} {onlineItems} {onlineEnabled} {onlineBusy} onArtwork={openArtwork} onFind={findLocal} onRawRetry={()=>refreshId++}/>
         {:else}
         <section class="filter-panel" aria-label={$locale.t("ui.app.099")}>
           {#if temporal}
@@ -712,7 +761,7 @@
               </div><span class="subtle">{$locale.t("ui.app.109")}</span></div>
               <div class="filter-group"><span class="filter-label">{$locale.t("ui.app.110")}</span><div class="segmented wrap" role="group" aria-label={$locale.t("ui.app.110")}>{#each [['end30',$locale.t("ui.app.111")],['end90',$locale.t("ui.app.112")]] as p}<button disabled={coverageLoading||!coverage?.to} class:chosen={preset===p[0]} aria-pressed={preset===p[0]} onclick={()=>changePeriod(p[0])}>{p[1]}</button>{/each}</div><span class="subtle">{coverageLoading?$locale.t("ui.app.113"):coverage?.to?$locale.t("ui.app.114")+$locale.date(coverage.to):coverageError?$locale.t("ui.app.115"):$locale.t("ui.app.116")}</span></div>
               <div class="filter-group date-group"><label for="date-from">{$locale.t("ui.app.117")}</label><input id="date-from" type="date" bind:value={from} onchange={dateChange}/><span class="date-tilde">〜</span><label for="date-to" class="sr-only">{$locale.t("ui.app.118")}</label><input id="date-to" type="date" bind:value={to} onchange={dateChange}/></div>
-              {#if view!=='technical'}<div class="filter-group"><label for="media">{$locale.t("ui.app.119")}</label><select id="media" bind:value={media} onchange={()=>offset=0}><option value="">{$locale.t("ui.app.120")}</option><option value="music">{$locale.t("ui.app.121")}</option><option value="podcast">{$locale.t("ui.app.122")}</option><option value="audiobook">{$locale.t("ui.app.123")}</option><option value="video">{$locale.t("ui.app.124")}</option><option value="unknown">{$locale.t("ui.app.125")}</option></select></div>{/if}
+              {#if view!=='technical'&&view!=='retention'}<div class="filter-group"><label for="media">{$locale.t("ui.app.119")}</label><select id="media" bind:value={media} onchange={()=>offset=0}><option value="">{$locale.t("ui.app.120")}</option><option value="music">{$locale.t("ui.app.121")}</option><option value="podcast">{$locale.t("ui.app.122")}</option><option value="audiobook">{$locale.t("ui.app.123")}</option><option value="video">{$locale.t("ui.app.124")}</option><option value="unknown">{$locale.t("ui.app.125")}</option></select></div>{/if}
             </div>
             {#if dateError}<p class="error-text" role="alert">{dateError}</p>{/if}
           {/if}
@@ -737,13 +786,17 @@
               {/if}
             </div>
           {/if}
-          {#if view==='history'&&historyLabel}<div class="history-jump" role="status"><span class="chip">{historyLabel}{$locale.t(historyUri?"ui.app.060":"ui.app.061")} {$locale.t("ui.app.150")}</span><button class="text-button compact" onclick={clearHistoryJump}>{$locale.t("ui.app.151")}</button>{#if historyOrigin}<button class="outline-button compact" onclick={returnHistory}><Icon name="left" size={15}/>{$locale.t("ui.app.152")}</button>{/if}</div>{/if}
+          {#if view==='history'&&historyLabel}<div class="history-jump" role="status"><span class="chip">{#if periodJump}{$locale.t("ui.next.common.displayRange")}: {$locale.date(from)} — {$locale.date(to)} JST{:else}{historyLabel}{$locale.t(historyUri?"ui.app.060":"ui.app.061")} {$locale.t("ui.app.150")}{/if}</span><button class="text-button compact" onclick={clearHistoryJump}>{$locale.t("ui.app.151")}</button>{#if historyOrigin}<button class="outline-button compact" onclick={returnHistory}><Icon name="left" size={15}/>{$locale.t("ui.app.152")}</button>{/if}</div>{/if}
         </section>
         {#if view==='technical'}<div class="tech-refresh-note"><span><Icon name="info" size={16}/> {$locale.t("ui.app.153")}</span><button class="outline-button compact" disabled={busyImport} onclick={()=>startLimited('technical')}><Icon name="refresh" size={15}/>{$locale.t("ui.app.154")}</button></div>{/if}
         {#if dateError && temporal}
           <div class="panel"><Empty icon="info" title={$locale.t("ui.app.155")} text={dateError}/></div>
         {:else if view==='overview'}
-          <TimelineExplorer {profileId} {from} {to} {media} {dark} {refreshId} onDetail={openDetail} onDiscovery={()=>navigate('discovery')}/>
+          <TimelineExplorer initialBookmark={timelineRestore} onBookmark={value=>{timelineBookmark=value;if(value)void restoreStudioScroll();}} onStudio={openStudio} {profileId} {from} {to} {media} {dark} {refreshId} onDetail={openDetail} onDiscovery={()=>navigate('discovery')}/>
+        {:else if view==='habits'}
+          <!-- Kept mounted below while viewing a linked history period. -->
+        {:else if view==='retention'}
+          <div class="insight-view">{#key profileId}<RetentionView {profileId} {from} {to} {media} {dark} {refreshId} onDetail={openDetail} {onError}/>{/key}</div>
         {:else if loading&&!(view==='technical'&&displayResult)}
           <div class="panel loading-panel" role="status"><span class="spinner"></span>{$locale.t("ui.app.156")}</div>
         {:else if queryError&&!(view==='technical'&&displayResult)}
@@ -771,7 +824,14 @@
         {/if}
         {/if}
       {/if}
-      {#if detail}<DetailDialog profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} {dark} onClose={closeDetail}/>{/if}
+      {#if profileId&&!dateError&&(view==='habits'||(view==='history'&&historyOrigin?.view==='habits'))}
+        <div class="insight-view" hidden={view!=='habits'}>{#key profileId}<HabitsView {profileId} from={view==='habits'?from:historyOrigin?.from??''} to={view==='habits'?to:historyOrigin?.to??''} media={view==='habits'?media:historyOrigin?.media??''} {dark} {refreshId} onPeriod={periodHistory} onDetail={openDetail} {onError}/>{/key}</div>
+      {/if}
+      {#if profileId&&(view==='time_machine'||(view==='history'&&historyOrigin?.view==='time_machine'))}
+        <div class="insight-view" hidden={view!=='time_machine'}>{#key profileId}<TimeMachineView {profileId} from={view==='time_machine'?from:historyOrigin?.from??''} to={view==='time_machine'?to:historyOrigin?.to??''} media={view==='time_machine'?media:historyOrigin?.media??''} {dark} {refreshId} onPeriod={periodHistory} onDetail={openDetail} {onError}/>{/key}</div>
+      {/if}
+      {#if updateOpen}<HistoryUpdateDialog {profileId} profileName={currentProfile?.name??""} onClose={closeUpdate} onCommitted={()=>{refreshId++;offset=0;artworkEpoch++;}}/>{/if}
+      {#if detail}<DetailDialog onStudio={openStudio} profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} {dark} onClose={closeDetail}/>{/if}
       {#if artDialog}<ArtworkDialog profileId={artDialog.profile} title={artDialog.title} identity={artDialog.key} displayLocal={artworks[artworkToken(artDialog.key)]} displayOnline={onlineItemFor(artDialog.key,onlineItems)} {onlineEnabled} {onlineBusy} {onError} onClose={closeArtwork} onUpdated={()=>artworkEpoch++}/>{/if}
       <footer class="workspace-footer"><span>LISTENING ATLAS NEXT</span><span>{$locale.t("ui.app.177")}</span></footer>
     </main>

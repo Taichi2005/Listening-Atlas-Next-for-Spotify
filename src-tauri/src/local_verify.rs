@@ -285,3 +285,72 @@ fn verify_isolated_upgrade() {
     }
     println!("All existing non-target rows unchanged. No values or provider identifiers printed.");
 }
+
+/// Explicitly supplied, read-only online-backup COPY and previously imported
+/// ZIPs. This never writes or prints any record, identifier, path, or total;
+/// hosted CI skips it. The original profile is not a legal input.
+#[test]
+#[ignore = "operator-created private snapshot and selected original ZIPs; local only"]
+fn verify_060_isolated_history() {
+    use serde_json::json;
+    use std::collections::HashSet;
+    let path = PathBuf::from(std::env::var_os("ATLAS_HISTORY_VERIFY_DB").expect("Isolated snapshot required"));
+    assert!(
+        path.file_name().and_then(|s|s.to_str())==Some("atlas-history-update-verify.sqlite3") &&
+        path.parent().and_then(|p|p.file_name()).and_then(|s|s.to_str()).is_some_and(|s|s.starts_with("private-history-verify-")),
+        "Only a dedicated isolated backup is accepted"
+    );
+    let files = std::env::var_os("ATLAS_HISTORY_VERIFY_ZIPS").expect("Same previously imported archives required");
+    let paths:Vec<_> = std::env::split_paths(&files).collect();
+    assert!(paths.len()==2,"Select the original Account and Extended history ZIPs");
+    let c=storage::connect(&path,false).expect("Cannot open isolated snapshot");
+    assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|v|v=="ok"));
+    assert!(c.query_row("SELECT count(*) FROM sources",[],|r|r.get::<_,i64>(0)).is_ok_and(|n|n==3));
+    let baseline_cases=[
+        ("overview",json!({})),("history",json!({"limit":10})),("rankings",json!({"metric":"time","limit":10})),
+        ("timeline",json!({"grain":"month","limit":10})),("library",json!({"limit":10})),("playlists",json!({"limit":10})),
+        ("wrapped",json!({})),("year_review",json!({"year":2025})),("year_review",json!({"year":2026})),
+        ("technical",json!({"section":"quality","limit":10})),("technical",json!({"section":"network","limit":10})),
+        ("discovery",json!({"section":"new","limit":10})),("discovery",json!({"section":"rediscovery","limit":10})),
+    ];
+    let snapshot=|c:&rusqlite::Connection|baseline_cases.iter().map(|(view,opts)|
+        analysis::query(c,view,opts).expect("Existing query failed")).collect::<Vec<_>>();
+    let before=snapshot(&c);
+    let (n,ms,plays):(i64,Option<i64>,i64)=c.query_row(
+        "SELECT count(*),sum(CASE WHEN ms>=0 THEN ms END),count(CASE WHEN ms>0 THEN 1 END) FROM history",[],
+        |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    let habits=analysis::query(&c,"habits",&json!({"limit":10})).expect("Habits query failed");
+    assert!(habits["stats"]["events"].as_i64()==Some(n) && habits["stats"]["ms"].as_i64()==ms &&
+        habits["stats"]["plays"].as_i64()==Some(plays),"Habit totals disagree with canonical SQL");
+    let cells=habits["heatmap"].as_array().expect("Heatmap missing");
+    assert!(cells.len()==168 && cells.iter().filter_map(|p|p["events"].as_i64()).sum::<i64>()==n,
+        "Weekday/hour bin totals disagree");
+    let studio=analysis::query(&c,"habits",&json!({"summaryOnly":true})).expect("Studio totals failed");
+    assert!(studio["stats"]==habits["stats"],"Studio differs from Habits");
+    let ranking=analysis::query(&c,"rankings",&json!({"group":"track","metric":"plays30","limit":10})).expect("Studio ranking failed");
+    assert!(ranking["rows"].as_array().is_some_and(|a|a.iter().all(|r|r["plays30"].as_i64().is_some_and(|n|n>0))));
+    let cmp=analysis::query(&c,"time_machine",&json!({"preset":"last_year_week","limit":10})).expect("Time machine failed");
+    assert!(cmp["rows"].as_array().is_some_and(|a|a.len()<=10));
+    for section in ["discoveries","recommendations","returns"]{
+        let r=analysis::query(&c,"retention",&json!({"section":section,"limit":10})).expect("Retention failed");
+        assert!(r["rows"].as_array().is_some_and(|a|a.len()<=10));
+    }
+    let opts=json!({"count":50,"familiarPct":40,"newPct":30,"rediscoveryPct":30,"artistCap":3,"recentDays":7,"seed":"operator-isolated-check"});
+    let mix=analysis::query(&c,"mix",&opts).expect("Mix generation failed");
+    assert!(mix==analysis::query(&c,"mix",&opts).expect("Mix regeneration failed"),"Mix was not deterministic");
+    let rows=mix["rows"].as_array().expect("Mix rows missing");
+    let mut identifiers=HashSet::new();
+    assert!(rows.len()<=50 && rows.iter().all(|r|r["uri"].as_str().is_some_and(|u|
+        u.strip_prefix("spotify:track:").is_some_and(|k|k.len()==22 && k.bytes().all(|b|b.is_ascii_alphanumeric()))&&identifiers.insert(u))),
+        "Mix identifiers or quotas invalid");
+    for zip in paths{
+        let result=ingest::history_update::preview(&c,&zip,&AtomicBool::new(false)).expect("Same-archive preview failed");
+        assert!(result["counts"]["added"].as_i64()==Some(0) && result["counts"]["removed"].as_i64()==Some(0),
+            "Identical original archive would change canonical history");
+        assert!(result["noChange"]==true,"Same-archive preview did not report unchanged history");
+    }
+    assert!(snapshot(&c)==before,"Read-only preview changed an existing analysis");
+    assert!(c.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN('history_update_receipts','history_update_precision')",[],|r|r.get::<_,i64>(0)).is_ok_and(|n|n==0),
+        "Read-only preview migrated the isolated legacy profile");
+    println!("Isolated 3-source legacy profile: habit/Studio aggregate equality, Time Machine, retention, deterministic unique Mix, same-original-history ZIP no changes, existing analyses unchanged.");
+}

@@ -58,6 +58,7 @@ function mock(){
       case 'pick_and_refresh_technical':jobKind='technical_refresh';return 'job-tech';
       case 'job_status':return {id:'fixture-job',phase:'done',done:1,total:1,label:'更新完了',result:{kind:jobKind,eventsBefore:20,eventsAfter:20,metricsBefore:32,metricsAfter:40}};
       case 'query':{
+        if(view==='habits')return {range:{from:opts.from??'2025-01-01',to:opts.to??'2025-12-31'},coverage:{from:'2024-01-01',to:'2026-12-31'},stats:{...stats,uniqueTracks:2,uniqueArtists:2,uniqueAlbums:2,calendarDays:365,coveredDays:365}};
         if(view==='coverage')return {from:'2025-01-01',to:'2025-12-31'};
         if(view==='timeline')return timeline(opts);
         if(view==='year_review')return yearReview(id,opts.year);
@@ -163,6 +164,19 @@ try{
      }
    }
  }
+ // Studio opened from local detail restores the ranking and selected year.
+ await page.setViewportSize({width:1440,height:900});
+ await nav('ランキング');await page.getByLabel('このデータを検索').fill('合成');
+ await page.locator('#date-from').fill('2025-12-01');await page.locator('#date-to').fill('2025-12-31');
+ await page.waitForFunction(()=>window.__reviewCalls.some(c=>c.cmd==='query'&&c.args.view==='rankings'&&c.args.opts.q==='合成'&&c.args.opts.to==='2025-12-31'));
+ await page.locator('.detail-launch').first().click();await dialog.waitFor();
+ await dialog.getByRole('button',{name:'この期間のカードを作る',exact:true}).click();await page.locator('.studio-root').waitFor();
+ await page.locator('.studio-return').click();await dialog.waitFor();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ assert.equal(await page.locator('#search').inputValue(),'合成');assert.equal(await page.locator('#date-from').inputValue(),'2025-12-01');assert.equal(await page.locator('#date-to').inputValue(),'2025-12-31');
+ await nav('年ごとの振り返り');await page.getByLabel('年（JST）').selectOption('2025');await head('2025年').waitFor();
+ await page.getByRole('button',{name:'この期間のカードを作る',exact:true}).first().click();await page.locator('.studio-root').waitFor();
+ await page.locator('.studio-return').click();await head('2025年').waitFor();
+ assert.equal(await page.getByLabel('年（JST）').inputValue(),'2025');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS 0.4: overview leaders, detail event/URI/scroll/focus/nested page, year/official/unknown ID/notes/race, limited refresh, technical composition/missing/compare, 40 width/theme checks; zero external browser requests or page errors.');
  await ctx.close();

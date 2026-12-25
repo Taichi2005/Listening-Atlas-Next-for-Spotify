@@ -1,17 +1,17 @@
 import {get,writable} from 'svelte/store';
 import ja from './ja';
-import {analysisErrorDescriptor} from "./data-listening";
+import {analysisErrorDescriptor} from "./data-listening"; import {habitsErrorDescriptor} from "./data-habits";
 
 export const locales=['ja','en','zh-CN','zh-TW','ko'] as const;
 export type Locale=typeof locales[number];
 export type LanguagePreference=Locale|'auto';
 export type Params=Record<string,string|number|boolean|null|undefined>;
 type Dict=Record<string,string>;
-const files=import.meta.glob(['./en.ts','./ko.ts','./zh-CN.ts','./zh-TW.ts','./data-*.ts'],{eager:true,import:'default'}) as Record<string,unknown>;
+const files=import.meta.glob(['./en.ts','./ko.ts','./zh-CN.ts','./zh-TW.ts','./data-*.ts','./ui-*.ts'],{eager:true,import:'default'}) as Record<string,unknown>;
 const dictionaries:Record<Locale,Dict>={ja:{...ja},en:{},'zh-CN':{},'zh-TW':{},ko:{}};
 for(const [path,value] of Object.entries(files)){
  if(!value||typeof value!=='object')continue;
- if(path.startsWith('./data-')){
+ if(path.startsWith('./data-')||path.startsWith('./ui-')){
    for(const code of locales){const map=(value as Record<string,unknown>)[code];if(map&&typeof map==='object')Object.assign(dictionaries[code],map);}
  }else{
    const code=path.slice(2,-3) as Locale;if(locales.includes(code))Object.assign(dictionaries[code],value);
@@ -53,10 +53,14 @@ export function localizePayload<T>(value:T,code:Locale):T{
  return out as T;
 }
 const reverseJa=new Map(Object.entries(dictionaries.ja).filter(([k])=>k.startsWith('data.import.')||k.startsWith('data.error.')).map(([k,v])=>[v,k]));
+export function errorMessageKey(value:unknown):string{
+ const raw=typeof value==='string'?value:value instanceof Error?value.message:'';
+ return isMessageKey(raw)?raw:reverseJa.get(raw)??habitsErrorDescriptor(raw)?.key??analysisErrorDescriptor(raw)?.key??'data.error.generic';
+}
 export function errorText(value:unknown,code:Locale):string{
  if(typeof value==='string'){
   if(isMessageKey(value))return translate(code,value);
-  const k=reverseJa.get(value);if(k)return translate(code,k);const desc=analysisErrorDescriptor(value);if(desc)return translate(code,desc.key,desc.params);
+  const k=reverseJa.get(value);if(k)return translate(code,k);const desc=analysisErrorDescriptor(value)??habitsErrorDescriptor(value);if(desc)return translate(code,desc.key,'params' in desc?desc.params as Params:undefined);
  }
  return translate(code,'data.error.generic',{},translate(code,'ui.app.047'));
 }

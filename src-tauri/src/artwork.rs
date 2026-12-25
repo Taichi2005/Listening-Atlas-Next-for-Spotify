@@ -195,6 +195,10 @@ pub(crate) fn sanitize_thumbnail(bytes: Vec<u8>) -> Result<Vec<u8>> {
     raster::thumbnail(bytes)
 }
 
+pub(crate) fn sanitize_studio_png(bytes: &[u8]) -> Result<Vec<u8>> {
+    raster::studio_png(bytes)
+}
+
 fn data_url(png: &[u8]) -> String {
     format!("data:image/png;base64,{}", STANDARD.encode(png))
 }

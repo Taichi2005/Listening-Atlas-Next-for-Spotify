@@ -19,12 +19,12 @@ pub(super) fn augment(c: &Connection, view: &str, o: &Value, result: &mut Value)
 
 const BASE_NOTE: &str =
     "長期履歴があれば長期だけを使用し、通常履歴とは足し合わせません。日付は日本時間です。";
-type Out<T> = Result<T, String>;
-type Col<'a> = (&'a str, &'a str, &'a str);
-fn err(_: rusqlite::Error) -> String {
+pub(super) type Out<T> = Result<T, String>;
+pub(super) type Col<'a> = (&'a str, &'a str, &'a str);
+pub(super) fn err(_: rusqlite::Error) -> String {
     "ローカル分析に失敗しました。データの形式を確認してください。".into()
 }
-fn sval(o: &Value, k: &str) -> Out<Option<String>> {
+pub(super) fn sval(o: &Value, k: &str) -> Out<Option<String>> {
     match o.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
@@ -34,7 +34,7 @@ fn sval(o: &Value, k: &str) -> Out<Option<String>> {
         )),
     }
 }
-fn integer(o: &Value, k: &str) -> Out<Option<i64>> {
+pub(super) fn integer(o: &Value, k: &str) -> Out<Option<i64>> {
     match o.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => v
@@ -43,7 +43,7 @@ fn integer(o: &Value, k: &str) -> Out<Option<i64>> {
             .ok_or_else(|| format!("条件 {k} は整数で指定してください。")),
     }
 }
-fn choice<'a>(o: &Value, k: &str, allowed: &'a [&'a str], default: &'a str) -> Out<&'a str> {
+pub(super) fn choice<'a>(o: &Value, k: &str, allowed: &'a [&'a str], default: &'a str) -> Out<&'a str> {
     match sval(o, k)? {
         None => Ok(default),
         Some(v) => allowed
@@ -54,7 +54,7 @@ fn choice<'a>(o: &Value, k: &str, allowed: &'a [&'a str], default: &'a str) -> O
     }
 }
 // Days since 1970-01-01 in the proleptic Gregorian calendar.
-fn midnight_jst(date: &str) -> Out<i64> {
+pub(super) fn midnight_jst(date: &str) -> Out<i64> {
     let b = date.as_bytes();
     let bad = || "日付は実在する YYYY-MM-DD で指定してください。".to_owned();
     if b.len() != 10
@@ -97,23 +97,23 @@ fn midnight_jst(date: &str) -> Out<i64> {
     Ok((era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468) * 86400 - 32400)
 }
 #[derive(Default)]
-struct Filters {
-    terms: Vec<String>,
-    args: Vec<Sql>,
+pub(super) struct Filters {
+    pub(super) terms: Vec<String>,
+    pub(super) args: Vec<Sql>,
 }
 impl Filters {
-    fn arg(&mut self, x: impl Into<Sql>) -> String {
+    pub(super) fn arg(&mut self, x: impl Into<Sql>) -> String {
         self.args.push(x.into());
         format!("?{}", self.args.len())
     }
-    fn sql(&self) -> String {
+    pub(super) fn sql(&self) -> String {
         if self.terms.is_empty() {
             String::new()
         } else {
             format!(" WHERE {}", self.terms.join(" AND "))
         }
     }
-    fn search(&mut self, o: &Value, fields: &[&str]) -> Out<()> {
+    pub(super) fn search(&mut self, o: &Value, fields: &[&str]) -> Out<()> {
         if let Some(q) = sval(o, "q")? {
             let p = self.arg(q);
             self.terms.push(format!(
@@ -127,7 +127,7 @@ impl Filters {
         }
         Ok(())
     }
-    fn history(o: &Value, search: bool) -> Out<Self> {
+    pub(super) fn history(o: &Value, search: bool) -> Out<Self> {
         let mut f = Self::default();
         let from = sval(o, "from")?.map(|s| midnight_jst(&s)).transpose()?;
         let to = sval(o, "to")?.map(|s| midnight_jst(&s)).transpose()?;
@@ -160,7 +160,7 @@ impl Filters {
         Ok(f)
     }
 }
-fn records(c: &Connection, sql: &str, args: &[Sql]) -> Out<Vec<Value>> {
+pub(super) fn records(c: &Connection, sql: &str, args: &[Sql]) -> Out<Vec<Value>> {
     let mut s = c.prepare(sql).map_err(err)?;
     let names = s
         .column_names()
@@ -209,24 +209,24 @@ fn representative(c: &Connection, row: &mut Value) -> Out<()> {
     }
     Ok(())
 }
-fn cell(c: &Connection, sql: &str, args: &[Sql]) -> Out<i64> {
+pub(super) fn cell(c: &Connection, sql: &str, args: &[Sql]) -> Out<i64> {
     c.query_row(sql, params_from_iter(args), |r| r.get(0))
         .map_err(err)
 }
-fn cols(list: &[Col<'_>]) -> Vec<Value> {
+pub(super) fn cols(list: &[Col<'_>]) -> Vec<Value> {
     list.iter()
         .map(|(k, l, f)| json!({"key":k,"label":l,"format":f}))
         .collect()
 }
-fn stat(label: &str, value: Value, unit: &str) -> Value {
+pub(super) fn stat(label: &str, value: Value, unit: &str) -> Value {
     json!({"label":label,"value":value,"unit":unit})
 }
-struct Page {
-    offset: i64,
-    limit: i64,
+pub(super) struct Page {
+    pub(super) offset: i64,
+    pub(super) limit: i64,
 }
 impl Page {
-    fn new(o: &Value) -> Out<Self> {
+    pub(super) fn new(o: &Value) -> Out<Self> {
         let offset = integer(o, "offset")?.unwrap_or(0);
         if offset < 0 {
             return Err("ページ位置が不正です。".into());
@@ -234,10 +234,10 @@ impl Page {
         let limit = integer(o, "limit")?.unwrap_or(40).clamp(1, 200);
         Ok(Self { offset, limit })
     }
-    fn suffix(&self) -> String {
+    pub(super) fn suffix(&self) -> String {
         format!(" LIMIT {} OFFSET {}", self.limit, self.offset)
     }
-    fn result(
+    pub(super) fn result(
         &self,
         view: &str,
         columns: &[Col<'_>],
@@ -334,7 +334,7 @@ fn history(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
 fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     let mut f = Filters::history(o, false)?;
     let group = choice(o, "group", &["track", "artist", "album"], "track")?;
-    let metric = choice(o, "metric", &["plays", "time", "revisits"], "plays")?;
+    let metric = choice(o, "metric", &["plays", "time", "revisits", "plays30"], "plays")?;
     f.terms.push("ms>0".into());
     let (key,fields,valid,label)=match group{
         "artist"=>("printf('artist|%Q|%Q',media,artist)","min(artist) title,min(artist) artist,NULL album,NULL uri","nullif(artist,'') IS NOT NULL","アーティスト・番組"),
@@ -354,6 +354,9 @@ fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     } else {
         String::new()
     };
+    let having = if metric == "plays30" {
+        format!("{having}{} count(CASE WHEN ms>=30000 THEN 1 END)>0", if having.is_empty() { " HAVING" } else { " AND" })
+    } else { having };
     let body=format!("SELECT {key} entity,{fields},CASE WHEN min(media)=max(media) THEN min(media) END artworkMedia,max(id) representativeId,count(DISTINCT printf('%Q|%Q|%Q',title,artist,album)) metadataVariants,count(*) plays,count(CASE WHEN ms>=30000 THEN 1 END) plays30,sum(ms) ms,count(DISTINCT date(ts,'unixepoch','+9 hours')) days,max(count(DISTINCT date(ts,'unixepoch','+9 hours'))-1,0) revisits FROM history{} GROUP BY entity{having}",f.sql());
     let total = cell(
         c,
@@ -365,6 +368,7 @@ fn rankings(c: &Connection, o: &Value, p: &Page) -> Out<Value> {
     )?;
     let order = match metric {
         "time" => "ms DESC,plays DESC",
+        "plays30" => "plays30 DESC,plays DESC,ms DESC",
         "revisits" => "revisits DESC,plays DESC,ms DESC",
         _ => "plays DESC,ms DESC",
     };

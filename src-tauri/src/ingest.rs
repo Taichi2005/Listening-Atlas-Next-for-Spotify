@@ -14,6 +14,7 @@
 //! Tech categories are fixed allowlists, never raw device, network, or service
 //! strings. The import stores no ZIP paths, unfiltered JSON, or extracted files.
 mod archive;
+pub(crate) mod history_update;
 mod normalize;
 pub(crate) mod wrapped_notes;
 mod wrapped_refresh;
@@ -58,7 +59,9 @@ pub fn init(c: &Connection) -> R<()> {
  CREATE INDEX IF NOT EXISTS rec_time ON recommendations(ts,uri);
  CREATE TABLE IF NOT EXISTS tech(id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL,ts INTEGER NOT NULL,kind TEXT NOT NULL,uri TEXT,metric TEXT NOT NULL,value REAL,category TEXT);
  CREATE INDEX IF NOT EXISTS tech_kind_time ON tech(kind,ts);
- "))
+ "))?;
+    history_update::init(c)?;
+    Ok(())
 }
 pub fn import(
     c: &mut Connection,
@@ -77,7 +80,7 @@ pub fn import(
     let mut total = 0;
     for path in paths {
         check(cancel)?;
-        let a = archive::open(path, cancel)?;
+        let (a, digest) = archive::open_hashed(path, cancel)?;
         if !kinds.insert(a.kind)
             || sql(tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sources WHERE kind=?1)",
@@ -93,13 +96,15 @@ pub fn import(
         if total > archive::MAX_TOTAL {
             return Err("展開サイズの合計が上限を超えています。".into());
         }
-        archives.push(a)
+        archives.push((a,digest))
     }
     let mut done = 0;
     let mut rows = 0u64;
     let mut playlist_next = 0i64;
-    for a in archives {
+    for (a,digest) in archives {
         let kind = a.kind;
+        let mut history_members=0usize;
+        let mut ignored_members=0i64;
         let mut zip = a.zip;
         for (i, m) in a.entries.iter().enumerate() {
             check(cancel)?;
@@ -110,6 +115,7 @@ pub fn import(
                 continue;
             }
             let name = m.name.rsplit('/').next().unwrap();
+            if normalize::history_file(name){history_members+=1;}else{ignored_members+=1;}
             let bytes = data.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&data);
             let context = normalize::Input {
                 db: &tx,
@@ -119,7 +125,11 @@ pub fn import(
             };
             normalize::consume(&context, bytes, &mut rows, &mut playlist_next)?;
         }
+        archive::verify_hash(zip.into_inner(),&digest,cancel)?;
         sql(tx.execute("INSERT INTO sources(kind) VALUES(?)", params![kind]))?;
+        if matches!(kind,"account"|"extended") && history_members>0 {
+            history_update::record_initial(&tx,kind,&digest,ignored_members)?;
+        }
     }
     let count = |q: &str| sql(tx.query_row(q, [], |r| r.get::<_, i64>(0)));
     let mut source_list = Vec::new();

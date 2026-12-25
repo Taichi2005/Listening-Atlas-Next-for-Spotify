@@ -10,10 +10,10 @@
   import TimelinePlot from './TimelinePlot.svelte';
   import {number,duration,titleText,type Row} from './model';
   import {targetFor,type DetailOpen} from './detail';
-  import {type Bucket,type DayRange,type Grain,type TimelineResult,validRange,clampRange,equalRange,dayEpoch,epochDay,daysIn,DAY,grainLabel,rangeText,bucketLabel,preciseDuration} from './timeline';
-  interface Props {profileId:string;from:string;to:string;media:string;dark:boolean;refreshId:number;onDetail?:DetailOpen;onDiscovery?:()=>void}
-  let {profileId,from,to,media,dark,refreshId,onDetail,onDiscovery}:Props=$props();
-  interface Selection {range:DayRange;grain:Grain;month?:string}
+  import {type Bucket,type DayRange,type Grain,type TimelineResult,type TimelineBookmark,type TimelineSelection,validRange,clampRange,equalRange,dayEpoch,epochDay,daysIn,DAY,grainLabel,rangeText,bucketLabel,preciseDuration} from './timeline';
+  interface Props {profileId:string;from:string;to:string;media:string;dark:boolean;refreshId:number;onDetail?:DetailOpen;onDiscovery?:()=>void;onStudio?:(period:{from:string;to:string})=>void;initialBookmark?:TimelineBookmark|null;onBookmark?:(bookmark:TimelineBookmark|null)=>void}
+  let {profileId,from,to,media,dark,refreshId,onDetail,onDiscovery,onStudio,initialBookmark,onBookmark}:Props=$props();
+  type Selection=TimelineSelection; let initialUsed=false;
   interface Scope {id:string;opts:Record<string,unknown>}
   let activeScope=$state<Scope>({id:'',opts:{}});
   let data=$state<TimelineResult|null>(null);
@@ -43,7 +43,11 @@
   onDestroy(()=>{disposed=true;seq++;clearTimeout(zoomTimer);});
   function resetScope(scope:Scope,_revision:number){
     seq++;cancelled();activeScope=scope;data=null;selection=null;confirmed=null;trail=[];error='';rangeError='';draftFrom='';draftTo='';draftGrain='month';drillKey='';
-    if(scope.id)void load(scope,null);
+        if(scope.id){
+      const bookmark=!initialUsed?initialBookmark:null;initialUsed=true;
+      if(bookmark){trail=bookmark.trail.slice(-20).map(copy);void load(scope,copy(bookmark.selection));}
+      else{onBookmark?.(null);void load(scope,null);}
+    }
   }
   async function load(scope:Scope,target:Selection|null){
     const request=++seq;
@@ -61,6 +65,7 @@
         selection={range:{...next.range},grain:target?.grain??initialGrain,...(target?.month?{month:target.month}:{})};
         confirmed=copy(selection);draftFrom=next.range.from;draftTo=next.range.to;draftGrain=selection.grain;
       }else{selection=null;confirmed=null;draftFrom='';draftTo='';}
+      onBookmark?.(confirmed?{selection:copy(confirmed),trail:trail.map(copy)}:null);
       drillKey=next.grain!=='day'?next.rows[0]?.key??'':'';
       rangeError='';
     }catch{
@@ -134,7 +139,7 @@
     <Stats items={displayData.summary}/>
     {#if displayData.topTrack||displayData.topArtist}<div class="overview-leaders">{#each [displayData.topTrack,displayData.topArtist] as leader,i}{#if leader}<article class="panel leader-card"><span class="leader-glyph"><Icon name={i===0?'music':'rank'} size={26}/></span><div><small>{i===0?$locale.t("ui.timeline-explorer.012"):$locale.t("ui.timeline-explorer.013")}</small><h3>{$locale.read((titleText(leader)))}</h3><p>{String(leader.artist??'')} {$locale.read((typeof leader.ms==='number'?' · '+duration(leader.ms):''))}</p></div>{#if onDetail&&targetFor(leader)}<button class="outline-button compact" onclick={e=>onDetail?.(targetFor(leader)!,leader,e.currentTarget,displayData?.range??undefined)}>{$locale.t("ui.timeline-explorer.014")} <Icon name="chevron" size={14}/></button>{/if}</article>{/if}{/each}</div>{/if}
     {#if displayData.coverageSources?.length}<details class="panel coverage-sources"><summary>{$locale.t("ui.timeline-explorer.015")}</summary>{#each displayData.coverageSources as s}<p><strong>{s.source==='extended'?$locale.t("ui.import-result-summary.008"):$locale.t("ui.timeline-explorer.016")}</strong><span>{$locale.date(s.firstAt??"—")} ～ {$locale.date(s.lastAt??"—")} {$locale.t("ui.timeline-explorer.017")} {$locale.read((number(s.events)))} {$locale.t("ui.timeline-explorer.018")} {$locale.read((number(s.selectedEvents)))} {$locale.t("ui.app.169")}</span></p>{/each}<small>{$locale.t("ui.timeline-explorer.019")}</small></details>{/if}
-    {#if onDiscovery}<button class="text-button compact overview-discovery" onclick={onDiscovery}><Icon name="discover" size={16}/>{$locale.t("ui.timeline-explorer.020")} <Icon name="chevron" size={14}/></button>{/if}
+    {#if onStudio&&displayData.range}<button class="outline-button compact" onclick={()=>onStudio?.(displayData.range!)}><Icon name="studio" size={16}/>{$locale.t("ui.next.studio.entry")}</button>{/if}{#if onDiscovery}<button class="text-button compact overview-discovery" onclick={onDiscovery}><Icon name="discover" size={16}/>{$locale.t("ui.timeline-explorer.020")} <Icon name="chevron" size={14}/></button>{/if}
   </section>
   <section class="panel timeline-panel" aria-label={$locale.t("ui.timeline-explorer.021")}>
     <div class="timeline-title"><div><span class="eyebrow">{$locale.t("ui.timeline-explorer.022")}</span><h2>{$locale.read((grainLabel(displayData.grain)))}{$locale.t("ui.timeline-explorer.023")}</h2><p class="subtle">{$locale.read((rangeText(displayData.range)))}（JST） · {displayData.grain==='day'?$locale.t("ui.timeline-explorer.024"):displayData.grain==='week'?$locale.t("ui.timeline-explorer.025"):$locale.t("ui.timeline-explorer.026")}</p></div>

@@ -6,9 +6,9 @@
 
 **그때 나는 어떤 음악을 자주 들었을까?** Spotify에서 받은 데이터를 내 컴퓨터에서만 관리하는 청취 아카이브로 만들어 보세요. 하루하루의 청취 시간, 반복해서 들은 곡, 개별 재생의 기록까지 살펴볼 수 있습니다. 앱에 Spotify 계정을 연결하거나 API 키를 설정할 필요가 없습니다.
 
-`v0.5.0 · Preview 7` · `5개 언어 지원` · `Windows / macOS / Linux`
+`v0.6.0 · Preview 8` · `5개 언어 지원` · `Windows / macOS / Linux`
 
-**[Preview 7 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
+**[Preview 8 다운로드 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)** · [모든 릴리스](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [시작하기](#시작하기) · [화면 안내](#화면-안내) · [개인정보](#개인정보-및-저장-위치)
 
 ![가상의 5개 언어 테스트 프로필을 사용한 한국어 개요 화면](../demo-language-ko.png)
 
@@ -18,13 +18,13 @@
 
 운영체제에 맞는 ZIP 파일을 선택하세요. GitHub의 **Source code**는 개발용 소스이며 실행 앱이 포함되어 있지 않습니다.
 
-| 운영체제 | Preview 7 파일 | 압축 해제 후 |
+| 운영체제 | Preview 8 파일 | 압축 해제 후 |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` 실행(WebView2 Runtime 필요). |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip.sha256) | `.app`을 응용 프로그램 폴더로 옮기세요. Intel Mac용이 아닙니다. 바이너리에 지정된 최소 OS는 macOS 11.0입니다. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip.sha256) | 패키지 설치 도구로 `.deb`를 설치하세요(glibc 2.39, GTK 3, WebKitGTK 4.1 필요). |
 
-자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)를 확인하세요.
+자세한 검증 범위와 OS 요구 사항은 [릴리스 노트](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)를 확인하세요.
 
 > [!IMPORTANT]
 > 아직 프리뷰 버전입니다. Windows 실행 파일과 Linux 패키지는 서명되지 않았습니다. macOS 앱은 ad-hoc 서명만 적용되었으며 Developer ID 서명과 공증은 없습니다. Windows 실제 데스크톱의 GUI 작동은 확인했지만, macOS 및 Linux 물리 데스크톱의 GUI 실행은 아직 확인하지 못했습니다. Preview 7 Linux CI에서 Xvfb 가상 화면을 통한 25초간의 익명 실행 및 빈 프로필 초기화 후 SQLite `quick_check`를 검증했으나, 이는 실제 데스크톱 테스트와 다릅니다. **운영체제의 보안 기능을 끄지 마세요.**
@@ -56,7 +56,7 @@
 | 저장한 곡, 플레이리스트, 일반 재생 기록 | **계정 데이터.** 공식 연간 요약이 제공된 경우 확인할 수 있습니다. |
 | 선택 파일의 비트레이트, 연결 및 출력 경로 | **기술 로그 정보.** 기록 항목은 사용 환경에 따라 다릅니다. |
 
-다른 유형의 ZIP은 나중에 추가할 수 있습니다. 일반 ZIP 가져오기에서는 같은 유형을 중복 추가할 수 없습니다. 전체 데이터를 새로 요청했다면 새 프로필을 사용하세요. v0.4부터는 기존 프로필에 공식 Wrapped 또는 기술 지표만 명시적으로 업데이트할 수 있습니다. 확장 스트리밍 기록이 있다면 이를 청취 분석의 주 기록으로 사용하며 일반 재생 기록과 합산하지 않습니다.
+다른 유형의 ZIP은 나중에 추가할 수 있습니다. 일반 ZIP 가져오기에서는 같은 유형을 중복 추가할 수 없습니다. 다른 계정에는 새 프로필을 사용하고, 같은 계정의 기록을 갱신하려면 기록 업데이트 미리보기를 이용하세요. v0.4부터는 기존 프로필에 공식 Wrapped 또는 기술 지표만 명시적으로 업데이트할 수 있습니다. 확장 스트리밍 기록이 있다면 이를 청취 분석의 주 기록으로 사용하며 일반 재생 기록과 합산하지 않습니다.
 
 [Spotify 공식 데이터 설명](https://support.spotify.com/us/article/understanding-your-data/)
 
@@ -65,9 +65,10 @@
 
 먼저 같은 계정의 원본 자료인지 직접 확인하고 데이터 폴더를 백업하세요. Next는 ZIP에서 계정 소유자를 자동 확인하지 않습니다.
 
+- **기록 업데이트(v0.6):** 이전에 가져온 것과 같은 유형의 새 Account 또는 Extended ZIP을 선택합니다. 추가, 중복, 모호하여 보류된 기록과 유지 건수 및 변경 전후의 범위를 확인한 뒤 적용하세요. 초 단위의 정규 미디어 URI, 유형과 재생 시간이 일치하는 다중집합(동일 기록의 복수 발생 포함)을 비교하고, 겹치는 기간의 정밀도 부족이나 충돌은 추측하지 않고 보류합니다. 기존 기록을 삭제하지 않고 일반/확장 기록도 합산하지 않습니다. 미리보기는 30분 동안 한 번만 유효하며 적용할 때 ZIP과 DB를 다시 확인합니다. 변경, 확정 전 취소, 저장 실패 시 롤백합니다. 기록만 업데이트되므로 다른 Account 데이터는 별도 기능을 사용합니다. 계정 소유자가 동일한지 자동으로 증명할 수 없습니다. Account 기록의 기존 관측 분 단위 범위 안에서 일치하지 않는 기록은 보수적으로 보류하며, 범위 밖에서 확실히 구분되는 기록은 추가할 수 있습니다. 이전 버전의 Extended 기록은 저장된 UTC 초 단위를 사용하므로 원래의 소수 초 정밀도는 복원할 수 없습니다.
 - **연도별 돌아보기:** **공식 Wrapped 추가·업데이트**에서 계정 ZIP 또는 단독 `WrappedYYYY.json`을 선택하세요. 선택한 자료에 들어 있는 연도의 공식 행만 교체합니다. 다른 연도, 재생 기록, 사용자 보충 정보, 관심 표시, 이미지는 유지됩니다. 공식 연간 데이터가 없는 해에도 사용자 보충 정보와 자체 집계를 별도로 볼 수 있습니다.
 - **기술 데이터:** 이전에 가져온 동일한 기술 로그 ZIP으로 **동일한 기술 로그 ZIP으로 지표 업데이트**를 선택하면 새로 지원하는 기기 OS, 연결 유형별 가져온 데이터 용량, 소요 시간 등의 지표를 추가할 수 있습니다. 기존에 정규화한 기술 관측 기록(이벤트 순서 및 중복 포함)과 모든 추천 기록(중복 포함)을 비교하여 일치하지 않는 자료는 거부합니다. 이는 ZIP 전체가 바이트 단위로 동일하거나 계정 소유자가 일치함을 증명하는 것은 아닙니다. 기존 이벤트 ID, 기록 및 다른 자료는 유지됩니다.
-- 두 업데이트 모두 트랜잭션으로 처리합니다. 확정 전에 실패하거나 취소되면 기존 데이터를 변경하지 않습니다. 원본 ZIP도 수정하지 않습니다.
+- 모든 업데이트는 트랜잭션으로 처리합니다. 확정 전에 실패하거나 취소되면 기존 데이터를 변경하지 않습니다. 원본 ZIP도 수정하지 않습니다.
 
 </details>
 
@@ -97,6 +98,53 @@ Windows에서 동일한 가상 프로필과 집계 조건을 유지한 채 표�
 ## 화면 안내
 
 Preview 7(v0.5.0)에서는 5개 언어의 화면 표시, 날짜·숫자·집계 라벨, 진행 상황·오류 메시지, 네이티브 파일 선택을 지원합니다. 이전 Next 버전의 곡·아티스트·앨범·개별 재생 상세 정보, 공식 연간 요약과 자체 집계의 분리, 기술 차트, 확대·축소가 가능한 청취 시계열도 계속 제공됩니다.
+
+### Preview 8의 새로운 로컬 도구 6개
+
+| 도구 | 기능 |
+| --- | --- |
+| **청취 습관 지도** | 요일×시간대(JST) 히트맵, 관측일과 연속 청취일, 달력 및 세션. 기록 종료 시각에 재생 시간을 할당하고 양의 재생 시간 기록 사이 종료 시각 간격이 설정값(5~240분)을 초과하면 세션을 나눕니다. 연속 재생을 추정하지 않습니다. |
+| **Atlas Studio** | 임의 기간의 청취 영수증, 최애 카드, 요약 이미지. 곡명·아티스트명·날짜는 기본값에서 숨기고 프로필 이름과 식별자는 포함하지 않습니다. 정사각형/세로/가로 PNG를 명시적으로 저장하며 외부 이미지 요청이나 자동 공유는 하지 않습니다. |
+| **발견의 정착** | 첫 양의 재생 기록, 추천 이후의 관측, 90일 이상 공백 이후 재방문을 각각 분석합니다. 30/90일 등의 재청취율은 판정 가능한 분모와 관측 부족을 표시하며 최초 청취, 취향 또는 인과를 단정하지 않습니다. |
+| **Time Machine** | 지난해 같은 ISO 주(월요일 시작, 같은 요일까지), 직전 기간 또는 임의의 두 기간(JST)을 비교합니다. 합계, 순위 변화, 별도 추세를 보며 결측은 0으로 처리하지 않습니다. 신규 진입/이탈은 선택한 기간의 순위를 뜻합니다. |
+| **Mix Studio** | 청취/미기록/재발견(90일 공백) 비율, 10~100곡, 아티스트별 상한, 최근 제외와 seed를 지정합니다. 같은 입력과 프로필에서 동일한 목록을 재현하며 부족분을 다른 그룹으로 대체하지 않습니다. Spotify 플레이리스트가 아닌 CSV 또는 URI 텍스트를 저장합니다. |
+| **안전한 기록 업데이트** | 같은 계정의 새 ZIP을 미리 확인하여 확실한 추가분만 반영합니다. 기존 ID, 표시, 개인 보충, 공식 요약, 이미지, 다른 자료와 설정을 보존하고 원본 ZIP이나 Spotify를 변경하지 않습니다. |
+
+후속 관측 기간에 URI 미상의 양의 재생이 있고 동일 URI 재청취가 확인되지 않으면 판정 불가로 분모에서 제외합니다. 비음악 기록의 정규 곡 URI는 기록 증거만 되며 음악 재생이나 취향에는 합산하지 않습니다. 발견 정착/Mix는 정규 URI 및 이름 대조 키 각각 20만 개, 주 기록 양의 재생 200만 건, 보관 문자열 96 MiB를 초과하면 자르지 않고 명시적 오류를 표시합니다.
+
+가져온 기록을 바탕으로 한 설명적 집계와 규칙 기반 후보이며 음악 재생이나 생성 기능이 아닙니다. 온라인 커버를 끈 상태에서도 동작합니다. 저장할 위치를 사용자가 선택할 때만 파일을 쓰고 기존 파일을 덮어쓰거나 자동 공유·외부 전송하지 않습니다. 동기화 폴더는 OS 등의 동기화 대상일 수 있습니다. 공유 전 포함된 데이터를 확인하세요. CSV의 수식으로 해석될 수 있는 텍스트는 안전하게 처리합니다.
+
+
+<details>
+<summary>청취 습관과 Time Machine</summary>
+
+![청취 습관·합성 데이터 예시](../demo-habits.png)
+
+![Time Machine·합성 데이터 예시](../demo-time-machine.png)
+
+</details>
+
+<details>
+<summary>발견 정착과 Mix Studio</summary>
+
+![정착률·합성 데이터 예시](../demo-retention.png)
+
+![Mix Studio 후보 목록·합성 예시](../demo-mix.png)
+
+</details>
+
+<details>
+<summary>Atlas Studio와 안전한 기록 갱신</summary>
+
+![이름과 날짜를 숨긴 Studio 미리 보기](../demo-studio.png)
+
+![로컬에 저장한 합성 청취 영수증](../demo-studio-receipt.png)
+
+![합성 가로형 요약 이미지](../demo-studio-card.png)
+
+![합성 ZIP 안전 갱신 미리 보기](../demo-history-update.png)
+
+</details>
 
 | 화면 | 이렇게 활용하세요 |
 | --- | --- |
@@ -283,6 +331,8 @@ pnpm exec tauri dev
 - Linux: `node scripts/native-build.mjs deb`
 
 [CI 워크플로](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) 및 [검증 실행 내역](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml)을 확인할 수 있습니다. [Preview 7 CI](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862)는 3개 OS에서 모두 통과했습니다. Rust 테스트 133건 통과(2건 제외), UI 표시 조건 700건 및 독립 검증 400건, 네이티브 IPC 응답 26개의 기존 값 70,508개 비교를 확인했습니다. 검증에는 가상의 데이터를 사용했으며 개인 청취 기록은 사용하지 않았습니다. CI 통과는 물리 데스크톱에서의 GUI 작동이나 개발자 서명·공증을 보장하지 않습니다.
+
+Preview 8 로컬 검증: Rust 일반 테스트 168건 통과(명시적 제외 4건), 별도의 12만 행 기록 갱신 테스트도 통과. 5개 언어·5개 너비에서 UI 조건 950개, 독립 컴파일 UI 조건 300개와 추가 작업 131개, Studio 레이아웃/언어 조건 25개와 PNG 사례 90개를 통과했습니다. 최종 Windows 네이티브 빌드에서 기존 IPC 응답 26개의 값 83,447개가 일치했고, 격리된 합성 데이터로 실제 파일 대화상자의 ZIP 미리 보기/적용, PNG·CSV·URI 목록 저장 및 취소를 확인했습니다. 공개 테스트와 화면에는 개인 기록이나 실제 외부 커버 이미지 조회를 사용하지 않았습니다. 정확한 CI 및 배포 파일 검증 결과는 Preview 8 릴리스 노트를 참고하세요.
 
 </details>
 

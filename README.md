@@ -6,9 +6,9 @@
 
 **Rediscover the music you have listened to.** Turn your Spotify data export into an interactive, private listening archive on your computer. Explore the rhythm of your days, the tracks you return to and the details behind every recorded play. No Spotify account connection or API key is required.
 
-`v0.5.0 · Preview 7` · `5 UI languages` · `Windows / macOS / Linux`
+`v0.6.0 · Preview 8` · `5 UI languages` · `Windows / macOS / Linux`
 
-**[Download Preview 7 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
+**[Download Preview 8 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
 
 ![Overview in English, using a synthetic five-language test profile](docs/demo-language-en.png)
 
@@ -18,13 +18,13 @@
 
 Choose the ZIP for your operating system. The **Source code** archives on GitHub are for development and do not contain the app.
 
-| Platform | Preview 7 assets | Open after extracting |
+| Platform | Preview 8 assets | Open after extracting |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
 
-See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) for the exact verification scope and OS requirements.
+See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8) for the exact verification scope and OS requirements.
 
 > [!IMPORTANT]
 > This is a preview. The Windows executable and Linux package are unsigned. The macOS app has an ad-hoc signature only, without Developer ID signing or notarization. Windows desktop GUI operation has been tested. GUI launch on physical macOS and Linux desktops remains unverified. Preview 7's Linux CI verified a 25-second synthetic launch on a virtual display (Xvfb) and SQLite `quick_check` for an empty profile, which is not a physical desktop test. **Do not disable your operating system's security protections.**
@@ -56,7 +56,7 @@ Do not open a file if the hashes differ. Checksum verification detects damage or
 | Saved music, playlists, ordinary streaming history | **Account data.** Official yearly summaries can be viewed where supplied. |
 | File selection bitrate, connection and output routes | **Technical log information.** Recorded fields depend on the listening environment. |
 
-You can add another type of export later. Ordinary ZIP import rejects a second import of the same type; use a new profile when you request a complete new export. Since v0.4, you can explicitly update only official Wrapped data or technical metrics within an existing profile. When extended history is available, it is the primary history for listening analysis; it is never added to ordinary history.
+You can add another type of export later. Ordinary ZIP import rejects a second import of the same type; use a new profile for a different account, or **Preview history update** to append verified records to the same profile. Since v0.4, you can explicitly update only official Wrapped data or technical metrics within an existing profile. When extended history is available, it is the primary history for listening analysis; it is never added to ordinary history.
 
 [Spotify's official guide to your data](https://support.spotify.com/us/article/understanding-your-data/)
 
@@ -65,9 +65,10 @@ You can add another type of export later. Ordinary ZIP import rejects a second i
 
 First confirm that the source data belongs to the same account. Next does not verify account ownership from a ZIP. Back up the profile data folder before updating.
 
+- **History update (v0.6):** select a new Account or Extended history ZIP of an already imported type. Preview old/new coverage, incoming, additions, duplicates, ambiguous/held and retained records before confirming. Exact-second canonical media URI, media type and duration are matched as a multiset (including repeated occurrences); incomplete/coarse or conflicting matches in overlap are held, not guessed. Older history is never removed and ordinary/extended sources are never added together. The preview expires after 30 minutes and is used only once; the ZIP and database are rechecked when applying. A changed input, cancellation before commit or failed write rolls back. Only history is updated; other Account data requires its separate update/import procedure. Same-account ownership cannot be verified automatically. Unmatched Account records inside the previously observed minute range are held conservatively; records outside it can be appended if unambiguous. Existing Extended rows from older versions use stored UTC seconds; the original subsecond precision cannot be recovered.
 - **Yearly review:** use **Add / update official Wrapped** with the Account ZIP or a standalone `WrappedYYYY.json`. Only official rows for years in the selected source are replaced. Other years, playback history, personal notes, marks and images are preserved. Where an official yearly summary is unavailable, personal notes and independent analysis remain separate.
 - **Technical data:** choose **Update metrics from the same technical ZIP** using the original technical export. Supported measurements, such as device OS, bytes by connection type and duration, can be added. Next checks the previously normalized technical events (including order and duplicates) and all recommendation records (including duplicates), rejecting nonmatching data. This does not establish ownership or byte-for-byte identity of the ZIP. Existing event IDs, records and other sources are preserved.
-- Both updates are transactional. An error or cancellation before confirmation leaves the existing data intact. Source ZIPs are never modified.
+- All three updates are transactional. An error or cancellation before confirmation leaves the existing data intact. Source ZIPs are never modified.
 
 </details>
 
@@ -97,6 +98,53 @@ These Windows screenshots use the same fictional profile and aggregation conditi
 ## Explore the app
 
 Preview 7 (v0.5.0) adds five-language interface text, dates and numbers, analysis labels, progress messages, errors and native file selection. Track, artist, album and individual playback details, separate yearly summaries, expanded technical charts and the zoomable listening timeline from earlier Next releases remain available.
+
+### New in Preview 8 · six local tools
+
+| Tool | What it does |
+| --- | --- |
+| **Listening habits** | Weekday × hour heatmap (JST), observed days and recorded listening streaks, bounded calendar and session table. The recorded end time is used for the whole duration; sessions split at a configurable 5–240 minute gap between positive-duration event end times, not inferred continuous playback. |
+| **Atlas Studio** | Turn any selected period into a listening receipt, favorite-track/artist card or summary image. Preview every image before saving. Track/artist labels and dates are hidden by default; profile names and identifiers are never included. Export PNG in square, portrait or landscape; no artwork retrieval or automatic sharing. |
+| **Discovery retention** | Separate first recorded positive plays, later observations after a recommendation, and returns after a 90-day gap. 30/90-day (and recommendation-window) rates show eligible observations and incomplete coverage; they do not prove first-ever listening, preference or causation. |
+| **Time Machine** | Compare the same ISO week last year (Monday-start and matching weekday cutoff), previous period, or any two JST periods. View comparable totals, rank changes and separate trends. Missing coverage is not zero; a new/out-of-ranking entry is relative to the selected periods, not first-ever listening. |
+| **Mix Studio** | Choose 10–100 local track candidates, ratios of known, unrecorded and rediscovered tracks (90-day gap), artist cap, recent exclusion and a seed. The same inputs and profile reproduce the list. Shortages remain visible rather than substituting other buckets. Save a UTF-8 CSV or URI text list, not a Spotify playlist. |
+| **Safe history update** | Preview a same-account export and confirm only unambiguous additions. Keep existing history IDs, marks, notes, official summaries, images, other sources and settings. No changes to Spotify or original ZIPs. |
+
+Retention excludes unresolved non-hits when a follow-up window has unknown-URI positive plays. Non-music rows with a canonical track URI count as record evidence, not positive music affinity. Retention and Mix report an explicit limit error rather than silently truncate if they exceed 200,000 distinct track URIs or name-matching keys (each), 2,000,000 positive primary events, or 96 MiB of retained strings.
+
+These are descriptive analyses and rule-based suggestions from imported data. They neither play nor generate music. New features work with online art disabled. Images/lists are written only when you choose a save destination, with no automatic upload or external sharing; use an unsynced private folder if you want the files to stay on this computer. Existing destination files are never overwritten. Exported images/lists can contain whatever listening details you selected, so review them before sharing. CSV formula-like text is escaped for spreadsheet safety.
+
+
+<details>
+<summary>Listening habits and Time Machine</summary>
+
+![Listening habits, anonymous example](docs/demo-habits.png)
+
+![Time Machine, anonymous example](docs/demo-time-machine.png)
+
+</details>
+
+<details>
+<summary>Discovery retention and Mix Studio</summary>
+
+![Retention rates, anonymous example](docs/demo-retention.png)
+
+![Mix Studio candidate list, anonymous example](docs/demo-mix.png)
+
+</details>
+
+<details>
+<summary>Atlas Studio and safe history update</summary>
+
+![Studio preview with names and dates hidden](docs/demo-studio.png)
+
+![Locally saved anonymous listening receipt](docs/demo-studio-receipt.png)
+
+![Anonymous landscape summary](docs/demo-studio-card.png)
+
+![Safe update preview, synthetic ZIP](docs/demo-history-update.png)
+
+</details>
 
 | View | Use it to |
 | --- | --- |
@@ -283,6 +331,8 @@ To build release candidates on the corresponding OS:
 - Linux: `node scripts/native-build.mjs deb`
 
 See the [CI workflow](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) and [verification runs](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) for the three-platform builds and anonymous synthetic tests. [Preview 7's CI run](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862) passed on all three platforms. Verification recorded 133 passing Rust tests (2 ignored), 700 UI conditions and 400 independently checked conditions, and a comparison of 70,508 previous values across 26 native IPC responses. Tests used synthetic records, not personal listening histories. Passing CI does not guarantee physical GUI operation, developer signatures or notarization.
+
+Preview 8 local verification: 168 passing Rust tests (4 explicitly ignored); the separate 120,000-row update test also passed. Across five languages and five widths, 950 UI conditions passed, plus 300 independent compiled-UI conditions and 131 additional operations. Studio passed 25 layout/language conditions and 90 PNG cases. The final Windows native build matched 83,447 previous scalar values in 26 IPC responses, and isolated synthetic native file dialogs verified ZIP preview/apply, PNG, CSV and URI-list saves and cancel. No personal records or actual external artwork requests were used in public tests or screenshots. See the Preview 8 release notes for the exact CI and package verification results.
 
 </details>
 

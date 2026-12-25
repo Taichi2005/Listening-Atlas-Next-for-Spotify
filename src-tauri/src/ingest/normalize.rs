@@ -1,5 +1,5 @@
 use super::{check, sql, R};
-use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike};
 use rusqlite::{params, Connection};
 use serde::de::{Deserializer as _, Error as _, SeqAccess, Visitor};
 use serde::Deserialize;
@@ -47,6 +47,9 @@ fn acchist(s: &str) -> bool {
     ]
     .iter()
     .any(|p| numbered(s, p))
+}
+pub(super) fn history_file(name: &str) -> bool {
+    stem(name).is_some_and(|s| longhist(s) || acchist(s))
 }
 fn tech_name(s: &str) -> &str {
     s.rsplit_once('_')
@@ -133,6 +136,17 @@ fn ts(s: &str) -> Option<i64> {
     }
     None
 }
+// A source timestamp explicitly expressed to whole seconds can participate in
+// strict update identity. Do not infer seconds from an ordinary minute stamp.
+// Fractional seconds in the old normalized table are not recoverable.
+fn exact_whole_second(s: &str, ext: bool) -> bool {
+    if let Ok(t) = DateTime::parse_from_rfc3339(s) {
+        return t.nanosecond() == 0;
+    }
+    !ext && ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S%.f"]
+        .iter()
+        .any(|fmt| NaiveDateTime::parse_from_str(s, fmt).is_ok_and(|t| t.nanosecond()==0))
+}
 fn date(s: Option<&str>) -> Option<&str> {
     let s = s?;
     let d = NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
@@ -192,11 +206,11 @@ fn reason<'a>(v: &'a V, k: &str) -> Option<&'a str> {
         _ => "other",
     })
 }
-fn play(cx: &Input, v: &V) -> R<()> {
+fn play(cx: &Input, v: &V, staging_update: bool) -> R<()> {
     let ext = cx.kind == "extended";
-    let tt = text(v, if ext { "ts" } else { "endTime" })
-        .and_then(ts)
-        .ok_or_else(bad)?;
+    let timestamp = text(v, if ext { "ts" } else { "endTime" }).ok_or_else(bad)?;
+    let tt = ts(timestamp).ok_or_else(bad)?;
+    let exact = exact_whole_second(timestamp, ext);
     let dur = ms(v, if ext { "ms_played" } else { "msPlayed" })?;
     let (media, id, title, artist, album) = if ext {
         let t = uri(text(v, "spotify_track_uri"), &["track"]);
@@ -271,7 +285,12 @@ fn play(cx: &Input, v: &V) -> R<()> {
             text(v, "albumName"),
         )
     };
-    let mut q=sql(cx.db.prepare_cached("INSERT INTO plays(source,ts,ms,media,uri,title,artist,album,skipped,shuffle,offline,platform,reason_start,reason_end) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"))?;
+    let insert = if staging_update {
+        "INSERT INTO temp.atlas_history_update_stage(source,ts,ms,media,uri,title,artist,album,skipped,shuffle,offline,platform,reason_start,reason_end) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    } else {
+        "INSERT INTO main.plays(source,ts,ms,media,uri,title,artist,album,skipped,shuffle,offline,platform,reason_start,reason_end) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    };
+    let mut q=sql(cx.db.prepare_cached(insert))?;
     sql(q.execute(params![
         cx.kind,
         tt,
@@ -288,6 +307,13 @@ fn play(cx: &Input, v: &V) -> R<()> {
         reason(v, "reason_start"),
         reason(v, "reason_end")
     ]))?;
+    let id = cx.db.last_insert_rowid();
+    let precision = if staging_update {
+        "UPDATE temp.atlas_history_update_stage SET exact_second=?2 WHERE id=?1"
+    } else {
+        "INSERT INTO main.history_update_precision(play_id,exact_second) VALUES(?1,?2)"
+    };
+    sql(sql(cx.db.prepare_cached(precision))?.execute(params![id,exact]))?;
     Ok(())
 }
 /// Prevent a compact JSON array with millions of tiny values from turning into
@@ -342,6 +368,7 @@ fn budget(b: &[u8], seq: bool, c: &AtomicBool) -> R<()> {
 struct Rows<'a, 'b> {
     cx: &'a Input<'b>,
     rows: &'a mut u64,
+    staging_update: bool,
 }
 impl<'de> Visitor<'de> for Rows<'_, '_> {
     type Value = ();
@@ -358,34 +385,47 @@ impl<'de> Visitor<'de> for Rows<'_, '_> {
             if self.cx.kind == "technical" {
                 technical(self.cx, &v, *self.rows as i64)
             } else {
-                play(self.cx, &v)
+                play(self.cx, &v, self.staging_update)
             }
             .map_err(A::Error::custom)?;
         }
         Ok(())
     }
 }
+pub(super) fn validate_ignored_json(b: &[u8], cancel: &AtomicBool) -> R<()> {
+    std::str::from_utf8(b).map_err(|_| bad())?;
+    let is_array = b.iter().copied().find(|x| !x.is_ascii_whitespace()) == Some(b'[');
+    budget(b, is_array, cancel)?;
+    let mut de = serde_json::Deserializer::from_slice(b);
+    serde::de::IgnoredAny::deserialize(&mut de).map_err(|_| bad())?;
+    de.end().map_err(|_| bad())?;
+    check(cancel)
+}
+fn consume_sequence(cx: &Input, b: &[u8], rows: &mut u64, staging_update: bool) -> R<()> {
+    budget(b, true, cx.cancel)?;
+    let mut de = serde_json::Deserializer::from_slice(b);
+    if de.deserialize_seq(Rows { cx, rows, staging_update }).is_err() {
+        check(cx.cancel)?;
+        return Err(bad());
+    }
+    de.end().map_err(|_| bad())
+}
+pub(super) fn consume_history_update(cx: &Input, b: &[u8], rows: &mut u64) -> R<()> {
+    if !matches!(cx.kind, "extended" | "account") || !history_file(cx.name) {
+        return Err(bad());
+    }
+    std::str::from_utf8(b).map_err(|_| bad())?;
+    consume_sequence(cx, b, rows, true)
+}
 pub(super) fn consume(cx: &Input, b: &[u8], rows: &mut u64, pl: &mut i64) -> R<()> {
     std::str::from_utf8(b).map_err(|_| bad())?;
     let s = stem(cx.name).ok_or_else(bad)?;
     if classify(cx.name).is_none() {
         // Unknown files from a recognized export are syntax checked, never persisted.
-        let is_array = b.iter().copied().find(|x| !x.is_ascii_whitespace()) == Some(b'[');
-        budget(b, is_array, cx.cancel)?;
-        let mut de = serde_json::Deserializer::from_slice(b);
-        serde::de::IgnoredAny::deserialize(&mut de).map_err(|_| bad())?;
-        de.end().map_err(|_| bad())?;
-        check(cx.cancel)?;
-        return Ok(());
+        return validate_ignored_json(b, cx.cancel);
     }
     if longhist(s) || acchist(s) || cx.kind == "technical" {
-        budget(b, true, cx.cancel)?;
-        let mut de = serde_json::Deserializer::from_slice(b);
-        if de.deserialize_seq(Rows { cx, rows }).is_err() {
-            check(cx.cancel)?;
-            return Err(bad());
-        }
-        de.end().map_err(|_| bad())?
+        consume_sequence(cx, b, rows, false)?
     } else {
         budget(b, false, cx.cancel)?;
         let v: V = serde_json::from_slice(b).map_err(|_| bad())?;

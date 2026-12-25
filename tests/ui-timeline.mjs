@@ -62,6 +62,7 @@ function mock(){
       case 'online_artwork_pause':case 'online_artwork_resume':case 'cancel_online_artwork':return null;
       case 'artwork_lookup':return {items:args.keys.map(key=>({key,source:null,data:null}))};
       case 'query':{
+        if(view==='habits')return {range:{from:opts.from??base.from,to:opts.to??base.to},coverage:base,stats:{events:4,plays:3,plays30:2,ms:360000,days:2,zero:0,missing:1,uniqueTracks:2,uniqueArtists:2,uniqueAlbums:2,source:'extended',calendarDays:30,coveredDays:30}};
         if(view==='year_review'){const y=opts.year??2025;return {view:'year_review',years:[2025,2024],selectedYear:y,official:{available:true,stats:[{key:'ms',label:'公式再生時間',value:1800000,unit:'ms'}],ranks:{tracks:[],artists:[],albums:[],genres:[]},identity:[]},personal:[],local:{source:'extended',stats:[{key:'ms',label:'再生時間',value:1800000,unit:'ms'}],tracks:[],artists:[],albums:[],months:[],titles:[],coverageNote:'匿名合成'} };}
         if(view==='coverage')return opts.scope==='technical'?{from:'2025-01-01',to:'2025-03-31'}:base;
         if(view==='timeline'){
@@ -219,6 +220,14 @@ try{
       await page.screenshot({path:out+'/technical-'+width+'-'+(theme==='ライト'?'light':'dark')+'.png',fullPage:true});
     }
   }
+  await page.setViewportSize({width:1440,height:920});await nav('概要');await page.getByRole('button',{name:'全期間',exact:true}).first().click();
+  await waitRange('2023-01-01','2025-12-31');
+  await setRange('2024-02-01','2024-03-31','month');await waitRange('2024-02-01','2024-03-31');
+  await setRange('2024-02-01','2024-02-29','day');await waitRange('2024-02-01','2024-02-29');
+  await page.getByRole('button',{name:'この期間のカードを作る',exact:true}).click();await page.locator('.studio-root').waitFor();
+  await page.locator('.studio-return').click();await waitRange('2024-02-01','2024-02-29');
+  assert.equal(await page.locator('.timeline-table tbody tr').count(),29);
+  await page.getByRole('button',{name:'前の範囲へ',exact:true}).click();await waitRange('2024-02-01','2024-03-31');
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   console.log('PASS timeline: real slider pointer drag month→week→day, canonical dates/resizing/themes, actual bar drill + keyboard alternative, leap Feb totals, partial month, race, last recorded coverage, independent technical charts/paging, URI history return and 20 viewport/theme checks; no external browser requests or page errors.');
   await ctx.close();

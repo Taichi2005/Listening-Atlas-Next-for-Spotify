@@ -19,7 +19,7 @@ export function targetFor(row:Row):DetailTarget|undefined {
   if(typeof row.id==='number'&&Number.isSafeInteger(row.id)&&row.id>0)return {view:'track_detail',opts:{eventId:row.id}};
   if(entityUri(row.uri)&&row.uri.startsWith('spotify:track:'))return {view:'track_detail',opts:{uri:row.uri}};
 }
-export type DetailOpen=(target:DetailTarget,row:Row,trigger:HTMLElement,range?:{from:string;to:string})=>void;
+export type DetailOpen=(target:DetailTarget,row:Row,trigger:HTMLElement,range?:{from:string;to:string;media?:string})=>void;
 export interface DetailSubject {title?:string|null;artist?:string|null;album?:string|null;uri?:string|null;media?:string|null;identity?:'uri'|'fields'|'event'|'artist'|'album';evidence?:string;metadataSource?:string|null;links?:Record<string,DetailTarget>}
 export interface DetailStats {source?:string|null;sourceLabel?:string|null;events?:number;plays?:number;plays30?:number;ms?:number|null;days?:number;revisits?:number;zero?:number;missing?:number;firstAt?:string|null;lastAt?:string|null;firstPlayAt?:string|null;lastPlayAt?:string|null;saved?:boolean|null;playlistCount?:number|null}
 export interface DetailResult {view:DetailView;subject?:DetailSubject;event?:Row|null;selectedEvent?:Row|null;target?:DetailTarget|null;stats?:DetailStats;lifetimeStats?:DetailStats;summary?:Summary[];columns:Column[];rows:Row[];total:number;offset:number;limit:number;note:string;monthly?:Row[];years?:Row[];topMonths?:Row[];topYears?:Row[];breakdown?:Record<string,Row[]>;related?:Record<string,Row[]>}

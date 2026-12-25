@@ -3,6 +3,22 @@
 //! are interpolated into the keys.
 pub(super) fn key(message: &str) -> Option<&'static str> {
     Some(match message {
+        "履歴更新のプレビューが完了しました" => "data.job.historyPreviewReady",
+        "現在の履歴を確認しています…" => "data.job.historyCheckingExisting",
+        "再生履歴の差分を照合しています…" => "data.job.historyComparing",
+        "履歴の差分を保存しています…" => "data.job.historyApplying",
+        "履歴更新が完了しました" => "data.job.historyUpdateDone",
+        "data.import.historyPreviewExpired" => "data.import.historyPreviewExpired",
+        "data.import.historyArchiveChanged" => "data.import.historyArchiveChanged",
+        "data.import.historyReceiptLimit" => "data.import.historyReceiptLimit",
+        "data.import.historyWrongType" => "data.import.historyWrongType",
+        "data.import.historyNotImported" => "data.import.historyNotImported",
+        "data.import.historyNoHistory" => "data.import.historyNoHistory",
+        "data.import.historyReceiptMismatch" => "data.import.historyReceiptMismatch",
+        "data.import.historyRowLimit" => "data.import.historyRowLimit",
+        "data.import.historyPreviewChanged" => "data.import.historyPreviewChanged",
+        "data.import.localZip" => "data.import.localZip",
+        "data.import.cancelled" => "data.import.cancelled",
         "処理状態を取得できません。アプリを起動し直してください。" => "data.error.state",
         "処理が中断されました。" => "data.error.interrupted",
         "検索条件が大きすぎるか不正です。" => "data.error.queryInvalid",

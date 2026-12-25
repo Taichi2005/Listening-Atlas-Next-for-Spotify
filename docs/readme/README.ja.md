@@ -6,9 +6,9 @@
 
 **あの頃、何をよく聴いていた？** Spotifyから受け取ったデータを、自分のパソコンだけで使える音楽のアーカイブに。日々の聴取時間、何度も戻った曲、一つひとつの再生記録をたどれます。アプリへのSpotifyアカウント連携やAPIキーの設定は不要です。
 
-`v0.5.0 · Preview 7` · `5言語対応` · `Windows / macOS / Linux`
+`v0.6.0 · Preview 8` · `5言語対応` · `Windows / macOS / Linux`
 
-**[Preview 7をダウンロード →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7)** · [すべてのリリース](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [はじめに](#はじめに) · [画面ガイド](#画面ガイド) · [プライバシー](#プライバシーと保存先)
+**[Preview 8をダウンロード →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)** · [すべてのリリース](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [はじめに](#はじめに) · [画面ガイド](#画面ガイド) · [プライバシー](#プライバシーと保存先)
 
 ![匿名の5言語テスト用プロファイルによる日本語の概要画面](../demo-language-ja.png)
 
@@ -18,13 +18,13 @@
 
 OSに合うZIPを選んでください。GitHubの **Source code** は開発用で、アプリは入っていません。
 
-| お使いの環境 | Preview 7の配布ファイル | 展開後の操作 |
+| お使いの環境 | Preview 8の配布ファイル | 展開後の操作 |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` を起動（WebView2 Runtimeが必要）。 |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-macOS-arm64.zip.sha256) | `.app` を「アプリケーション」へ。Intel Mac用ではありません。バイナリが指定する最小OSはmacOS 11.0です。 |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.5.0-preview.7/Listening-Atlas-Next-0.5.0-Linux-x64.zip.sha256) | `.deb` をパッケージインストーラーで開きます（glibc 2.39、GTK 3、WebKitGTK 4.1が必要）。 |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` を起動（WebView2 Runtimeが必要）。 |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip.sha256) | `.app` を「アプリケーション」へ。Intel Mac用ではありません。バイナリが指定する最小OSはmacOS 11.0です。 |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip.sha256) | `.deb` をパッケージインストーラーで開きます（glibc 2.39、GTK 3、WebKitGTK 4.1が必要）。 |
 
-詳細な検証範囲とOS要件は [リリースノート](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) をご覧ください。
+詳細な検証範囲とOS要件は [リリースノート](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8) をご覧ください。
 
 > [!IMPORTANT]
 > プレビュー版です。WindowsとLinuxは未署名、macOSはad-hoc署名のみ（Developer ID署名・公証なし）です。Windowsでは実機GUIを確認済みですが、macOS・Linuxの物理デスクトップ上のGUI起動は未確認です。Preview 7のLinux CIではXvfb仮想画面上で25秒の匿名起動と空プロファイルのSQLite `quick_check` を確認していますが、物理デスクトップでの検証ではありません。**OSの保護を無効にしないでください。**
@@ -56,7 +56,7 @@ OSに合うZIPを選んでください。GitHubの **Source code** は開発用�
 | 保存曲、プレイリスト、通常の再生履歴 | **アカウントデータ**。公式年次サマリーが提供されていれば確認できます。 |
 | 選択ファイルのビットレート、接続・出力経路 | **技術ログ情報**。記録される項目は利用環境によって異なります。 |
 
-別の種類は後から追加できます。一般のZIP取り込みでは同じ種類の追加を拒否します。エクスポート一式を取り直したら新しいプロファイルを使ってください。0.4以降は既存プロファイルの公式Wrapped・技術指標だけを明示的に更新できます。拡張履歴がある場合は聴取の主履歴として使用し、通常履歴と足し合わせません。
+別の種類は後から追加できます。一般のZIP取り込みでは同じ種類の追加を拒否します。別アカウントは新しいプロファイルを使い、同じアカウントの履歴を更新するときは「履歴更新のプレビュー」を選びます。0.4以降は既存プロファイルの公式Wrapped・技術指標だけを明示的に更新できます。拡張履歴がある場合は聴取の主履歴として使用し、通常履歴と足し合わせません。
 
 [Spotify公式：データに含まれる項目](https://support.spotify.com/jp/article/understanding-your-data/)
 
@@ -65,9 +65,10 @@ OSに合うZIPを選んでください。GitHubの **Source code** は開発用�
 
 同じアカウントの元資料であることを自分で確認し、先にデータフォルダーをバックアップしてください。NextはZIPからアカウント所有者を自動照合しません。
 
+- **履歴更新（v0.6）：** 取り込み済みと同種の新しいAccountまたはExtended履歴ZIPを選びます。追加候補、重複、曖昧・保留、維持件数、更新前後の資料範囲を確認してから適用します。秒精度の正規メディアURI・種別・再生時間が一致する多重集合（同じ記録の複数回出現も区別）を照合し、重複する期間の精度不足や矛盾は推測せず保留します。旧記録は削除せず、通常・長期履歴も足し合わせません。プレビューは30分・一度だけ有効で、適用時にZIPとDBを再検証します。変更・確定前取消・保存失敗はロールバックします。更新対象は履歴のみで、Accountの他資料は別の取込・更新機能を使います。アカウント同一性の自動証明はできません。 通常履歴（Account）の既観測範囲内の未一致記録は原則保留し、範囲外の確実な記録は追加できます。旧版の長期履歴（Extended）は保存済みUTC秒単位を使うため、元の小数秒精度は復元できません。
 - **年ごとの振り返り：** 「公式Wrappedを追加・更新」でAccount ZIPまたは単独の `WrappedYYYY.json` を選びます。資料に含まれる年の公式行だけを入れ替えます。別年、再生履歴、本人補足、マーク、画像は保持します。公式データが提供されていない年も本人補足・独自集計とは区別します。
 - **技術データ：** 以前取り込んだ同じTechnical ZIPで「同じ技術ZIPで指標を更新」を選ぶと、新たに対応した端末OS、回線別取得量、所要時間などを追加できます。元の正規化済み技術観測（イベントの順序・重複を含む）と推薦記録（全件・重複）を照合し、一致しない資料は拒否します。ZIPバイト全体の同一性や所有者の確認を証明するものではありません。元のイベントID、既存の記録、他の資料は維持します。
-- どちらの更新もトランザクションで処理します。確定前に失敗・取消された場合は既存データを変更しません。元ZIPも書き換えません。
+- いずれの更新もトランザクションで処理します。確定前に失敗・取消された場合は既存データを変更しません。元ZIPも書き換えません。
 
 </details>
 
@@ -97,6 +98,53 @@ Windows上の同じ架空プロファイルで、集計条件を変えずに表�
 ## 画面ガイド
 
 Preview 7（0.5.0）では5言語のUI、日付・数値・集計ラベル、進捗・エラー、ネイティブのファイル選択が対応しました。以前のNextで追加した作品・個別記録の詳細、年次の公式・独自集計の分離、技術グラフ、時系列の拡大も引き続き利用できます。
+
+### Preview 8で追加した6つのローカル機能
+
+| 機能 | できること |
+| --- | --- |
+| **聴取習慣マップ** | 曜日×時間帯（JST）のヒートマップ、観測日・聴取の連続日、期間カレンダーとセッション。記録の終了時刻に再生時間を割り当て、正の時間の記録終了間隔が設定値（5～240分）を超えるとセッションを分けます。連続再生を推測しません。 |
+| **Atlas Studio** | 任意期間の聴取レシート・推しカード・まとめ画像。保存前にプレビューし、曲名・名義・期間は初期OFFで、プロフィール名やIDは出力しません。正方形／縦長／横長PNGを明示保存し、外部画像取得・自動共有はしません。 |
+| **発見の定着** | 最初の正の再生記録、新しい推薦記録の後日の観測、90日空いた曲への再訪を別々に分析。30/90日等の再聴率は判定可能な母数と観測不足を示し、初聴・好み・因果は断定しません。 |
+| **Time Machine** | 去年の同じISO週（月曜始まり・同じ曜日まで）、直前期間、任意2期間の比較。合計、順位変動、別々の推移を確認。欠測を0にせず、新登場や圏外は選択期間内の順位を意味します。 |
+| **Mix Studio** | 既聴・未記録・再発掘（90日空白）の比率、10～100曲、名義上限、最近除外、seedを指定。同条件・同じデータで再現し、不足を別枠で勝手に埋めません。SpotifyのプレイリストではなくCSVまたはURIテキストを保存します。 |
+| **安全な履歴更新** | 同一アカウントの新ZIPの差分を確認して、確実な追加分だけを確定。旧履歴ID、印、本人補足、公式資料、画像、他資料、設定を保持し、元ZIPやSpotifyへ変更を送りません。 |
+
+定着率は観測窓内で同一URIの再聴を確認できず、URI不明の正再生がある場合、判定不足として分母から除きます。非音楽の記録にある正規曲URIも記録済みの根拠ですが、音楽の正再生や嗜好には加算しません。定着／Mixは正規曲URI・名称照合キー各20万件、主履歴の正再生200万件、保持文字列96 MiBを超えると切り捨てず明示エラーになります。
+
+すべて取り込んだ記録に基づく説明的な集計とルールによる候補で、音源の再生や生成はしません。オンライン画像をOFFにしたまま利用できます。作成画像・リストは本人が保存先を選んだ時だけ書き込み、既存ファイルを上書きせず、アプリから外部送信や自動共有をしません。同期フォルダーに保存すればOSなどによる同期対象になります。共有前に選択した聴取内容を確認してください。CSVの数式として解釈される危険なテキストは安全化します。
+
+
+<details>
+<summary>聴取習慣マップと Time Machine</summary>
+
+![聴取習慣マップ・架空データ例](../demo-habits.png)
+
+![Time Machine・架空データ例](../demo-time-machine.png)
+
+</details>
+
+<details>
+<summary>発見の定着と Mix Studio</summary>
+
+![定着率・架空データ例](../demo-retention.png)
+
+![Mix Studio の候補一覧・架空データ例](../demo-mix.png)
+
+</details>
+
+<details>
+<summary>Atlas Studio と安全な履歴更新</summary>
+
+![名前や日付を非表示にした Studio プレビュー](../demo-studio.png)
+
+![端末に保存した架空の聴取レシート](../demo-studio-receipt.png)
+
+![架空の横長まとめ画像](../demo-studio-card.png)
+
+![合成 ZIP の安全更新プレビュー](../demo-history-update.png)
+
+</details>
 
 | 画面 | こんなときに |
 | --- | --- |
@@ -283,6 +331,8 @@ pnpm exec tauri dev
 - Linux: `node scripts/native-build.mjs deb`
 
 [CI定義](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) と [検証履歴](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) で確認できます。[Preview 7のCI](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862) は3OS全成功。Rustテスト133件合格・2件除外、UI 700条件・独立400条件、native IPC 26応答の旧値70,508の比較を確認。本人の記録は使用せず合成データを使っています。CIの通過は物理デスクトップでのGUI動作や署名・公証の保証ではありません。
+
+Preview 8 のローカル検証では Rust 通常試験168件合格（明示的な除外4件）、別途12万件規模の履歴更新試験も合格。5言語・5画幅で UI 950条件、独立した製品ビルドの UI 300条件と追加操作131件、Studio 25表示条件・90 PNGケースが合格しました。Windows 実機の最終版は旧26 IPC応答・83,447値が一致し、隔離した合成データの実ファイル選択で ZIP 差分確認・反映、PNG・CSV・URIリストの保存と取消も確認。公開用試験・画像には本人資料や外部実ジャケット取得を使用していません。正確なCI・配布資材の検証結果は Preview 8 リリースノートをご覧ください。
 
 </details>
 

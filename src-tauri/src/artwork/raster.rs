@@ -351,6 +351,35 @@ pub(super) fn thumbnail(mut b: Vec<u8>) -> Result<Vec<u8>> {
     }
     Ok(png)
 }
+/// Studio canvases use three fixed static dimensions. Strip all PNG metadata
+/// and encode the full pixel matrix rather than generating an artwork thumbnail.
+pub(super) fn studio_png(bytes: &[u8]) -> Result<Vec<u8>> {
+    if bytes.len() > MAX_INPUT_BYTES || bytes.len() < 33 {
+        return Err(oversized());
+    }
+    let clean = png_clean(bytes, false)?;
+    let w = be(&clean[16..20]);
+    let h = be(&clean[20..24]);
+    if !matches!((w, h), (1080,1080) | (1080,1920) | (1600,900))
+        || !matches!(clean[24..29], [8,2,0,0,0] | [8,6,0,0,0])
+    {
+        return Err(invalid());
+    }
+    let mut reader = ImageReader::with_format(Cursor::new(clean), ImageFormat::Png);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(1920);
+    limits.max_image_height = Some(1920);
+    limits.max_alloc = Some(32 * 1024 * 1024);
+    reader.limits(limits);
+    let rgba = reader.decode().map_err(|_| invalid())?.to_rgba8();
+    if rgba.dimensions() != (w,h) { return Err(invalid()); }
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out)
+        .write_image(rgba.as_raw(),w,h,image::ExtendedColorType::Rgba8)
+        .map_err(|_| invalid())?;
+    if out.len() > 12 * 1024 * 1024 { return Err(oversized()); }
+    png_clean(&out, false)
+}
 fn encode(image: &DynamicImage) -> Result<Vec<u8>> {
     let rgba = image.to_rgba8();
     let mut out = Vec::new();
