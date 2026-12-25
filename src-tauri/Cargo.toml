@@ -1,6 +1,6 @@
 [package]
 name = "listening-atlas-next"
-version = "0.6.0"
+version = "0.6.1"
 description = "Local Spotify export listening atlas"
 edition = "2021"
 publish = false

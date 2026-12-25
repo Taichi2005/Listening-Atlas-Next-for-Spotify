@@ -6,9 +6,9 @@
 
 **Rediscover the music you have listened to.** Turn your Spotify data export into an interactive, private listening archive on your computer. Explore the rhythm of your days, the tracks you return to and the details behind every recorded play. No Spotify account connection or API key is required.
 
-`v0.6.0 · Preview 8` · `5 UI languages` · `Windows / macOS / Linux`
+`v0.6.1 · Preview 9` · `5 UI languages` · `Windows / macOS / Linux`
 
-**[Download Preview 8 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
+**[Download Preview 9 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9)** · [All releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) · [Quick start](#get-started) · [Explore the app](#explore-the-app) · [Privacy](#privacy-and-storage)
 
 ![Overview in English, using a synthetic five-language test profile](docs/demo-language-en.png)
 
@@ -18,13 +18,13 @@
 
 Choose the ZIP for your operating system. The **Source code** archives on GitHub are for development and do not contain the app.
 
-| Platform | Preview 8 assets | Open after extracting |
+| Platform | Preview 9 assets | Open after extracting |
 | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip) · [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip.sha256) | `Listening Atlas Next.exe` (requires WebView2 Runtime) |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip) · [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip.sha256) | Move the `.app` to Applications. Apple Silicon only; the binary specifies macOS 11.0 as its minimum. |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip) · [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip.sha256) | Install the `.deb` using your package installer (requires glibc 2.39, GTK 3 and WebKitGTK 4.1). |
 
-See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8) for the exact verification scope and OS requirements.
+See the [release notes](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9) for the exact verification scope and OS requirements.
 
 > [!IMPORTANT]
 > This is a preview. The Windows executable and Linux package are unsigned. The macOS app has an ad-hoc signature only, without Developer ID signing or notarization. Windows desktop GUI operation has been tested. GUI launch on physical macOS and Linux desktops remains unverified. Preview 7's Linux CI verified a 25-second synthetic launch on a virtual display (Xvfb) and SQLite `quick_check` for an empty profile, which is not a physical desktop test. **Do not disable your operating system's security protections.**
@@ -104,7 +104,7 @@ Preview 7 (v0.5.0) adds five-language interface text, dates and numbers, analysi
 | Tool | What it does |
 | --- | --- |
 | **Listening habits** | Weekday × hour heatmap (JST), observed days and recorded listening streaks, bounded calendar and session table. The recorded end time is used for the whole duration; sessions split at a configurable 5–240 minute gap between positive-duration event end times, not inferred continuous playback. |
-| **Atlas Studio** | Turn any selected period into a listening receipt, favorite-track/artist card or summary image. Preview every image before saving. Track/artist labels and dates are hidden by default; profile names and identifiers are never included. Export PNG in square, portrait or landscape; no artwork retrieval or automatic sharing. |
+| **Atlas Studio** | Turn any selected period into a listening receipt, favorite-track/artist card or summary image. Preview every image before saving. Recorded track/artist/album names are shown by default and can be hidden; dates are hidden by default; profile names and identifiers are never included. Export PNG in square, portrait or landscape; no artwork retrieval or automatic sharing. |
 | **Discovery retention** | Separate first recorded positive plays, later observations after a recommendation, and returns after a 90-day gap. 30/90-day (and recommendation-window) rates show eligible observations and incomplete coverage; they do not prove first-ever listening, preference or causation. |
 | **Time Machine** | Compare the same ISO week last year (Monday-start and matching weekday cutoff), previous period, or any two JST periods. View comparable totals, rank changes and separate trends. Missing coverage is not zero; a new/out-of-ranking entry is relative to the selected periods, not first-ever listening. |
 | **Mix Studio** | Choose 10–100 local track candidates, ratios of known, unrecorded and rediscovered tracks (90-day gap), artist cap, recent exclusion and a seed. The same inputs and profile reproduce the list. Shortages remain visible rather than substituting other buckets. Save a UTF-8 CSV or URI text list, not a Spotify playlist. |
@@ -136,7 +136,7 @@ These are descriptive analyses and rule-based suggestions from imported data. Th
 <details>
 <summary>Atlas Studio and safe history update</summary>
 
-![Studio preview with names and dates hidden](docs/demo-studio.png)
+![Studio preview with fictional recorded track names shown and dates hidden](docs/demo-studio.png)
 
 ![Locally saved anonymous listening receipt](docs/demo-studio-receipt.png)
 
@@ -178,6 +178,23 @@ The **30 days** and **90 days** buttons count backwards from today. If an older 
 4. Choose **Previous range** to step back or **Reset to full range** to return to the full range under the current date and media filters.
 
 Automatic granularity uses daily buckets for up to 62 days, weekly for 63–126 days (weeks begin on Monday), and monthly for 127 days or more. Aggregation uses Japan Standard Time; playback is not apportioned across midnight. Actual 0 ms records, no records, out-of-coverage dates and unknown duration are distinct. Missing durations are never filled with zero; a partially known bucket totals only the known durations.
+
+### Preview 9 · from a day to its exact recorded time
+
+In Overview, zoom from month or week to day, then select a day bar or the corresponding date control to see the 24-hour listening breakdown and the day's track rankings and chronological playback records. Select an hour to narrow both the rankings and records and show its 60 minute buckets; select a minute for the exact records within that minute. The whole-range rail and outer filters stay intact; Back restores the previous drill level, selection and scroll position. Each record contributes its entire known duration to its logged timestamp (JST, generally the recorded end time), not inferred continuous playback across hour boundaries. A 0 ms record, unknown duration, no recorded events and out-of-coverage time are distinct. Track and individual-play detail remain linked from the selected scope; missing identifiers are not merged by name.
+
+<details>
+<summary>See the hourly and minute drill with exact playback records</summary>
+
+![24-hour chart for a synthetic listening day](docs/demo-day-hours.png)
+
+![An hour expanded to minute buckets, with 12:34 selected](docs/demo-day-minutes.png)
+
+![Exact selected minute and known/unknown duration counts](docs/demo-day-selection.png)
+
+![Chronological synthetic playback records, including 0 ms and unknown duration](docs/demo-day-records.png)
+
+</details>
 
 ### Listening details
 
@@ -333,6 +350,8 @@ To build release candidates on the corresponding OS:
 See the [CI workflow](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/blob/main/.github/workflows/native-preview.yml) and [verification runs](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/workflows/native-preview.yml) for the three-platform builds and anonymous synthetic tests. [Preview 7's CI run](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862) passed on all three platforms. Verification recorded 133 passing Rust tests (2 ignored), 700 UI conditions and 400 independently checked conditions, and a comparison of 70,508 previous values across 26 native IPC responses. Tests used synthetic records, not personal listening histories. Passing CI does not guarantee physical GUI operation, developer signatures or notarization.
 
 Preview 8 local verification: 168 passing Rust tests (4 explicitly ignored); the separate 120,000-row update test also passed. Across five languages and five widths, 950 UI conditions passed, plus 300 independent compiled-UI conditions and 131 additional operations. Studio passed 25 layout/language conditions and 90 PNG cases. The final Windows native build matched 83,447 previous scalar values in 26 IPC responses, and isolated synthetic native file dialogs verified ZIP preview/apply, PNG, CSV and URI-list saves and cancel. No personal records or actual external artwork requests were used in public tests or screenshots. See the Preview 8 release notes for the exact CI and package verification results.
+
+Preview 9 local verification: 177 passing Rust tests (5 explicitly ignored), the separate 120,000-row anonymous history-update test, and the exact native Windows comparison of 178,626 prior scalar values in 32 IPC responses all passed. The synthetic leap-day drill, hourly/minute time windows, track and single-play details, original zoom and selection restoration, five UI languages, restart and offline behavior were verified. Studio's initial recorded-name display, date hiding, optional anonymization and matching PNG preview/save were verified through 25 layout/language conditions, 90 named PNG cases and 5 anonymized PNG cases. See the Preview 9 release notes for the final independent UI, CI and distribution-package results. The previous 950 UI conditions and 150 new day-detail conditions passed; after the final layout change, all 150 new conditions and 20 focused timeline/zoom regressions passed again, with no browser request or page errors.
 
 </details>
 

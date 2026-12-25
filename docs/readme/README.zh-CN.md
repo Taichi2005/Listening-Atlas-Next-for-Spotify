@@ -6,9 +6,9 @@
 
 **那段日子，你最常听什么？** 导入 Spotify 提供的数据，就能在自己的电脑上沿着时间线回顾每月收听时长、当时的排行榜，甚至逐条查看播放记录。不需要关联 Spotify 账户，也不需要设置 API 密钥。
 
-`v0.6.0 · Preview 8` · `5 种界面语言` · `Windows / macOS / Linux`
+`v0.6.1 · Preview 9` · `5 种界面语言` · `Windows / macOS / Linux`
 
-**[下载桌面版 Preview 8 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8)**　·　[全部版本](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases)　·　[语言指南](../languages.md)　·　[首次导入](#首次导入)　·　[界面指南](#界面指南)　·　[隐私与存储](#隐私与存储)
+**[下载桌面版 Preview 9 →](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9)**　·　[全部版本](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases)　·　[语言指南](../languages.md)　·　[首次导入](#首次导入)　·　[界面指南](#界面指南)　·　[隐私与存储](#隐私与存储)
 
 ![简体中文概览；使用匿名合成数据的实机界面](../demo-language-zh-cn.png)
 
@@ -16,15 +16,15 @@
 
 ## 下载
 
-下表链接指向 [0.6.0 Preview 8](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8) 的安装文件。在其他版本的 [Releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) 页面，展开 **Assets**，选择与操作系统和处理器架构匹配的 ZIP。**Source code** 是开发用源代码，不包含可运行的应用程序。
+下表链接指向 [0.6.1 Preview 9](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9) 的安装文件。在其他版本的 [Releases](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases) 页面，展开 **Assets**，选择与操作系统和处理器架构匹配的 ZIP。**Source code** 是开发用源代码，不包含可运行的应用程序。
 
 | 系统 | 下载 ZIP | SHA-256 | 解压 ZIP 后 |
 | --- | --- | --- | --- |
-| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip) | [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Windows-x64.zip.sha256) | 解压整个文件夹，运行 `Listening Atlas Next.exe`。需要 WebView2 Runtime。 |
-| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip) | [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-macOS-arm64.zip.sha256) | 将解压的 `.app` 放入“应用程序”文件夹。本版目标为 macOS 11.0 及以上的 Apple Silicon，不适用于 Intel Mac。其他版本请查阅各自系统要求。 |
-| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip) | [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.0-preview.8/Listening-Atlas-Next-0.6.0-Linux-x64.zip.sha256) | 使用软件包安装器打开解压出的 `.deb`。需要 GTK 3、WebKitGTK 4.1；本版构建目标为 Ubuntu 24.04 / glibc 2.39。 |
+| **Windows · x64** | [Windows ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip) | [Windows SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Windows-x64.zip.sha256) | 解压整个文件夹，运行 `Listening Atlas Next.exe`。需要 WebView2 Runtime。 |
+| **macOS · Apple Silicon** | [macOS ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip) | [macOS SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-macOS-arm64.zip.sha256) | 将解压的 `.app` 放入“应用程序”文件夹。本版目标为 macOS 11.0 及以上的 Apple Silicon，不适用于 Intel Mac。其他版本请查阅各自系统要求。 |
+| **Ubuntu 24.04 · x64** | [Linux ZIP](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip) | [Linux SHA-256](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/download/atlas-next-v0.6.1-preview.9/Listening-Atlas-Next-0.6.1-Linux-x64.zip.sha256) | 使用软件包安装器打开解压出的 `.deb`。需要 GTK 3、WebKitGTK 4.1；本版构建目标为 Ubuntu 24.04 / glibc 2.39。 |
 
-请参阅 [发行说明](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.0-preview.8) 了解准确的验证范围及系统要求。
+请参阅 [发行说明](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.6.1-preview.9) 了解准确的验证范围及系统要求。
 
 > [!IMPORTANT]
 > 这是预览版本。Windows 可执行文件和 Linux 软件包未签名；macOS 只有 ad-hoc 签名，没有 Developer ID 签名或公证。已验证 Windows 实体桌面的 GUI 操作；macOS 和 Linux 实体桌面的 GUI 启动尚未确认。Preview 7 的 Linux CI 验证了使用匿名合成资料在 Xvfb 虚拟显示环境启动 25 秒，以及空个人档案的 SQLite `quick_check`，这并非实体桌面测试。**请勿关闭操作系统的安全保护。**
@@ -92,7 +92,7 @@
 | 工具 | 用途 |
 | --- | --- |
 | **收听习惯地图** | 星期×时段热力图（JST）、观测日及连续收听日、日历和会话。将时长归到记录结束时间；正时长记录的相邻结束时间间隔超过设置值（5～240 分钟）时分割会话，不推测连续播放。 |
-| **Atlas Studio** | 将任意期间做成收听小票、最爱卡片或总结图片。保存前预览，默认隐藏曲名、艺人名和日期，且绝不包含个人档案名称或标识；明确保存正方形、竖版或横版 PNG，不获取外部图片或自动分享。 |
+| **Atlas Studio** | 将任意期间做成收听小票、最爱卡片或总结图片。保存前预览，默认显示记录中的曲名、艺人名和专辑名（可切换匿名化），默认隐藏日期，且绝不包含个人档案名称或标识；明确保存正方形、竖版或横版 PNG，不获取外部图片或自动分享。 |
 | **发现留存** | 独立分析首次正时长播放记录、推荐后的观测和间隔 90 天后的回访。30/90 天等重听率显示可判断分母和观测不足，不证明首次收听、喜好或因果关系。 |
 | **Time Machine** | 对比去年同一 ISO 周（周一开始、截至相同星期）、前一期间或任意两个 JST 期间。查看总量、排名变动与独立趋势；缺失不当作零，新上榜或离榜仅指所选期间。 |
 | **Mix Studio** | 设置已听、未记录、再发现（90 天间隔）比例、10～100 首、艺人上限、近期排除及 seed。相同输入和档案重现列表；不足不擅自用其他类别凑齐。保存 CSV 或 URI 文本列表，不写入 Spotify 播放列表。 |
@@ -124,7 +124,7 @@
 <details>
 <summary>Atlas Studio 和安全历史更新</summary>
 
-![隐藏名称和日期的 Studio 预览](../demo-studio.png)
+![显示合成记录的曲名并隐藏日期的 Studio 预览](../demo-studio.png)
 
 ![本地保存的合成收听小票](../demo-studio-receipt.png)
 
@@ -170,6 +170,23 @@
 4. “返回上一范围”返回前一级；“返回完整范围”则回到当前日期及类型条件下的全范围。
 
 自动粒度根据时间范围切换：62 天及以下按日，63～126 天按周（周一开始），127 天及以上按月。统计基于 JST，不推算跨越午夜的播放时长分配。仅当存在实际记录的 0ms 时才显示零。“无记录”“超出观测范围”“时长未知”是不同状态，不以零填充；当部分播放时长未知时，仅合计已知部分。
+
+### Preview 9 · 从日期细化到准确记录时刻
+
+在概览中从月或周放大到日期，选中某日的图柱或日期控件即可查看 24 小时分布图、当日歌曲排名和按时间排列的播放记录。选中某小时会同时筛选该小时的排名和记录，并显示 60 分钟分布；再选中某分钟即可查看该分钟内的准确记录。完整范围滑轨及外部期间、媒体条件保持不变，返回时恢复上一级、选择和滚动位置。每条记录的已知播放时间全部归入其记录时刻（JST，通常为播放结束时刻），不推测跨小时的连续播放。实际 0 ms、时间未知、无记录和观测范围外相互区分。可从当前范围跳转歌曲详情及单次播放详情，不按同名合并缺少标识的记录。
+
+<details>
+<summary>查看小时、分钟图表和准确播放记录</summary>
+
+![合成收听日期的24小时图](../demo-day-hours.png)
+
+![选中小时放大到分钟，选择12:34](../demo-day-minutes.png)
+
+![准确的所选一分钟及已知/未知时长记录](../demo-day-selection.png)
+
+![区分0毫秒和时长未知的合成时间顺序播放记录](../demo-day-records.png)
+
+</details>
 
 ### 歌曲与播放记录详情
 
@@ -317,6 +334,8 @@ pnpm exec tauri dev
 [发行说明](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/releases/tag/atlas-next-v0.5.0-preview.7) 记录了 Preview 7 的测试范围：Windows 原生匿名档案的 26 项主要 IPC 响应中 70,508 个已有值的对比、五语言切换及重启保留；Rust 单元测试 133 项通过、2 项本地限定测试默认跳过；匿名界面共 700 项条件的测试（新增 400 项、既有 300 项），另有独立正式 dist 的 400 项条件检查；同一提交的[三平台 CI 构建](https://github.com/Taichi2005/Listening-Atlas-Next-for-Spotify/actions/runs/51683511862)全部通过。Linux 还在匿名 Xvfb 虚拟显示环境中启动 25 秒，并验证空档案的 SQLite `quick_check`。macOS/Linux 实体 GUI、签名和公证的限制如上所述；在线服务真实封面获取仍未确认。
 
 Preview 8 本地验证：Rust 常规测试 168 项通过（明确忽略 4 项），另行运行的 12 万行历史更新测试亦通过。5 种语言、5 种宽度共通过 950 项 UI 条件，独立编译版通过 300 项 UI 条件和 131 项额外操作，Studio 通过 25 项布局/语言条件及 90 个 PNG 案例。最终 Windows 原生版的 26 个旧 IPC 响应共 83,447 个数值保持一致；在隔离合成数据的真实文件对话框中验证了 ZIP 预览/应用、PNG、CSV、URI 列表保存及取消。公开测试和截图未使用个人记录或实际外部封面查询。确切的 CI 和分发包验证结果见 Preview 8 发布说明。
+
+Preview 9 本地验证：Rust 常规测试 177 项通过（明确忽略 5 项），另行运行的匿名 12 万行历史更新测试及 Windows 原生 32 个旧 IPC 响应共 178,626 个值的完全一致性比较均通过。已验证合成闰日、小时和分钟区间、歌曲及单次播放详情、原缩放与选择恢复、5 种语言、重新启动及离线行为。Studio 通过 25 项布局/语言条件、90 个显示名称的 PNG 和 5 个匿名 PNG 验证默认显示名称、默认隐藏日期、可选匿名化和预览/保存一致性。最终独立 UI、CI 和分发包验证结果见 Preview 9 发布说明。 既有 950 项 UI 条件和新增 150 项日内详情条件通过；最终布局调整后再验证新增 150 项及既有时间轴/缩放重点 20 项，外部浏览器请求与页面异常均为 0。
 
 </details>
 

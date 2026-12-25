@@ -352,3 +352,66 @@ fn studio_rank_by_30_seconds_keeps_other_group_totals() {
     assert_eq!(v["rows"][0]["plays"],2);
     assert_eq!(v["rows"][0]["ms"],31_001);
 }
+
+#[test]
+fn exact_time_range_is_half_open_and_keeps_whole_record_duration() {
+    let c = fixture();
+    let day = midnight_jst("2024-02-29").unwrap();
+    let uri = "spotify:track:AAAAAAAAAAAAAAAAAAAAAA";
+    for (offset, duration) in [(43199, Some(200)), (43200, Some(7200000)), (46799, None), (46800, Some(300))] {
+        insert(&c, "extended", day + offset, duration, Some(uri), Some("Synthetic track"));
+    }
+    insert(&c, "account", day + 43200, Some(99_000), Some(uri), Some("Ordinary duplicate"));
+    let o = json!({"uri":uri,"media":"music","from":"2024-02-29","to":"2024-02-29",
+        "fromAt":"2024-02-29 12:00:00","toAtExclusive":"2024-02-29 13:00:00","sort":"oldest"});
+    let result = read(&c, "track_detail", o.clone());
+    assert_eq!(result["stats"]["events"], 2);
+    assert_eq!(result["stats"]["plays"], 1);
+    assert_eq!(result["stats"]["ms"], 7_200_000);
+    assert_eq!(result["stats"]["missing"], 1);
+    assert_eq!(result["lifetimeStats"]["events"], 4);
+    assert_eq!(result["total"], 2);
+    assert_eq!(result["selection"]["fromAt"], o["fromAt"]);
+    assert_eq!(result["selection"]["toAtExclusive"], o["toAtExclusive"]);
+    let mut empty = o;
+    empty["to"] = json!("2024-02-28");
+    empty["from"] = json!("2024-02-28");
+    assert_eq!(read(&c, "history", empty)["total"], 0);
+}
+
+#[test]
+fn explicit_jst_time_bounds_reject_partial_invalid_or_inverted_values() {
+    assert_eq!(timestamp_jst("2024-02-29 23:59:59").unwrap(), midnight_jst("2024-03-01").unwrap() - 1);
+    assert_eq!(timestamp_jst("2025-01-01 00:00:00").unwrap(), midnight_jst("2025-01-01").unwrap());
+    for o in [
+        json!({"fromAt":"2024-02-29 00:00:00"}),
+        json!({"fromAt":"","toAtExclusive":""}),
+        json!({"fromAt":"2023-02-29 00:00:00","toAtExclusive":"2023-03-01 00:00:00"}),
+        json!({"fromAt":"2024-02-29 24:00:00","toAtExclusive":"2024-03-01 00:00:00"}),
+        json!({"fromAt":"2024-02-29 12:60:00","toAtExclusive":"2024-02-29 13:00:00"}),
+        json!({"fromAt":"2024-02-29 12:00:60","toAtExclusive":"2024-02-29 13:00:00"}),
+        json!({"fromAt":"2024-02-29T12:00:00Z","toAtExclusive":"2024-02-29 13:00:00"}),
+        json!({"fromAt":"2024-02-29 13:00:00","toAtExclusive":"2024-02-29 12:00:00"}),
+        json!({"fromAt":0,"toAtExclusive":1}),
+    ] {
+        assert_eq!(explicit_time_bounds(&o).unwrap_err(), "data.error.jstTimeRange");
+    }
+    assert_eq!(explicit_time_bounds(&json!({})).unwrap(), None);
+}
+
+#[test]
+fn day_drill_fixed_search_preserves_selected_stats_separate_from_detail_search() {
+    let c = fixture();
+    let day = midnight_jst("2024-02-29").unwrap();
+    let uri = "spotify:track:AAAAAAAAAAAAAAAAAAAAAA";
+    insert(&c, "extended", day + 1, Some(1000), Some(uri), Some("Synthetic matching title"));
+    insert(&c, "extended", day + 2, Some(3000), Some(uri), Some("Synthetic renamed title"));
+    let o=json!({"uri":uri,"from":"2024-02-29","to":"2024-02-29","scopeQ":"matching","q":"no match"});
+    let result=read(&c,"track_detail",o);
+    assert_eq!(result["stats"]["events"],1);
+    assert_eq!(result["stats"]["ms"],1000);
+    assert_eq!(result["lifetimeStats"]["events"],2);
+    assert_eq!(result["lifetimeStats"]["ms"],4000);
+    assert_eq!(result["total"],0);
+    assert_eq!(result["selection"]["scopeQ"],"matching");
+}

@@ -661,3 +661,74 @@ textarea{font:inherit;color:inherit;border:1px solid var(--border);border-radius
 .time-bar small{writing-mode:horizontal-tb;white-space:nowrap;max-height:none;max-width:100%;line-height:1.5;overflow:hidden;text-overflow:ellipsis}
 
 .history-update-footer .update-confirm{flex:1 0 100%;padding:8px;font-size:12px;border:0;background:var(--surface-muted)}
+
+/* Day drill-down: same Atlas tokens; a hidden overview retains the canonical zoom/trail. */
+.timeline-explorer-content:not([hidden]){display:contents}
+.timeline-explorer-content[hidden]{display:none!important}
+.day-explorer{display:flex;flex-direction:column;gap:16px;min-width:0}
+.day-explorer .panel{min-width:0}
+.day-intro,.day-totals,.day-current,.day-chart-panel,.day-list-panel{display:grid;gap:14px}
+.day-crumbs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.day-crumbs>button{max-width:100%;white-space:normal;text-align:left}
+.day-crumbs>[aria-current="location"]{color:var(--accent-text);font-weight:750}
+.day-title{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px}
+.day-intro .day-title h2{font-size:clamp(20px,2vw,26px);letter-spacing:-.02em}
+.day-title .subtle{margin-top:6px}.day-intro p.subtle{display:flex;gap:6px;align-items:flex-start}
+.day-intro p.subtle svg{flex:none;margin-top:1px}
+.day-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.day-stat-grid article>small{font-size:11px;color:var(--muted);line-height:1.4;display:block}
+.day-stat-grid .insight-value{font-size:clamp(18px,1.9vw,25px);overflow-wrap:anywhere}
+.day-drill-hint{display:flex;align-items:center;gap:6px;margin:6px 0 12px;color:var(--accent-text)}
+.day-chart-controls{display:flex;justify-content:flex-end;gap:8px}
+.day-chart-controls .chosen{color:var(--accent-text);background:var(--accent-bg);border-color:var(--accent)}
+.day-slot-card{display:grid;gap:10px;min-width:0}
+.day-slot-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.day-slot-head>div:first-child{flex:1;min-width:min(100%,250px)}
+.day-slot-head .subtle{margin-top:4px;max-width:72ch}
+.day-scale-label{display:grid;gap:4px;text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)}
+.day-scale-label strong{font-size:12px;color:var(--ink)}
+.day-plot-scroll{overflow-x:auto;max-width:100%;padding:8px 3px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted)}
+.day-plot-shell{display:grid;grid-template-columns:74px minmax(0,1fr);gap:6px;min-width:810px;padding:0 8px}
+.day-y-axis{height:150px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:10px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.day-slot-plot{display:grid;gap:3px;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0 36px,var(--border) 36px 37px,transparent 37px 38px);background-size:100% 150px;background-repeat:no-repeat}
+.day-slot{display:flex;flex-direction:column;justify-content:flex-start;gap:7px;padding:0 1px 5px;border:1px solid transparent;border-radius:5px;min-width:0;text-align:center;color:var(--muted);background:transparent;opacity:1}
+.day-slot.chosen{border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.day-slot-track{height:148px;display:flex;align-items:flex-end;justify-content:center;position:relative;border-bottom:1px solid var(--border);width:100%;overflow:hidden;border-radius:4px 4px 0 0}
+.day-slot-track i{width:75%;max-width:28px;background:var(--accent);border-radius:4px 4px 0 0;display:block;min-height:0}
+.day-slot[data-status="partial"] .day-slot-track i{background:repeating-linear-gradient(135deg,var(--accent) 0 5px,color-mix(in srgb,var(--accent) 40%,var(--surface)) 5px 7px)}
+.day-slot[data-status="unknown"] .day-slot-track{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--border) 5px 7px)}
+.day-slot[data-status="outside"] .day-slot-track{border:1px dashed var(--border);background:transparent}
+.day-slot[data-status="empty"] .day-slot-track{background:color-mix(in srgb,var(--border) 22%,transparent)}
+.day-slot-x{display:block;white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums}
+.day-zero-marker{position:absolute;bottom:0;height:5px;width:60%;border:1px solid var(--accent);border-radius:2px;background:var(--surface)}
+.day-slot:hover{border-color:var(--accent)}
+.day-slot-card.minute .day-plot-shell{min-width:1830px}
+.day-slot-card.minute .day-slot-x{font-size:9px}
+.day-key{display:inline-block;width:17px;height:17px;border:1px solid var(--border);border-radius:3px;flex:none}
+.day-key[data-status="known"]{background:var(--accent)}
+.day-key[data-status="partial"]{background:repeating-linear-gradient(135deg,var(--accent) 0 5px,color-mix(in srgb,var(--accent) 40%,var(--surface)) 5px 7px)}
+.day-key[data-status="unknown"]{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--border) 5px 7px)}
+.day-key[data-status="outside"]{background:var(--surface);border-style:dashed}
+.day-key[data-status="empty"]{background:var(--surface-muted)}
+.day-key[data-status="zero"]{border:1px solid var(--accent);background:var(--surface)}
+.day-slot-values .selected-slot-row{background:var(--accent-bg)}
+.day-minute-details{border-top:1px solid var(--border);padding-top:14px;min-width:0}
+.day-minute-details>summary{font-size:14px;font-weight:700;cursor:pointer}
+.day-minute-details[open]>.day-slot-card{margin-top:12px}
+.day-minute-details>.outline-button{margin-top:10px}
+.day-current{border-color:var(--accent);background:color-mix(in srgb,var(--accent-bg) 25%,var(--surface))}
+.day-current .day-exact-window{font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.day-exact-window>.subtle{display:block;margin-top:2px}
+.day-list-panel .pagination{margin:6px 0}
+.day-work-table table{min-width:630px}
+.day-work-table .record-time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.day-work-table .day-work-name{min-width:150px;max-width:300px;overflow-wrap:anywhere}
+.day-detail-actions button{white-space:normal;text-align:left;display:flex;align-items:center;gap:5px}
+.day-detail-actions button+button{margin-top:4px}
+.detail-exact-range{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:950px){.day-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:550px){.day-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.day-stat-grid .insight-tile{padding:10px}.day-explorer{gap:12px}.day-explorer>.panel{padding:14px}.day-crumbs{gap:5px}.day-title h2{font-size:20px}.day-slot-head h3,.day-list-panel h3{font-size:16px}.day-scale-label{text-align:left}.day-plot-shell{min-width:810px}.day-work-table table{min-width:620px}}
+.day-intro{gap:9px;scroll-margin-top:12px}
+.day-scroll-hint{display:none;font-size:11px}
+.day-slot-card.minute .day-scroll-hint{display:block}
+@media(max-width:1100px){.day-scroll-hint{display:block}}

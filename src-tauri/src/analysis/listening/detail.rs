@@ -1,5 +1,5 @@
 //! Local, exact identity drill-down. No catalogue or network lookup.
-use super::{cell, choice, cols, err, integer, records, stat, Filters, Out, Page, BASE_NOTE};
+use super::{cell, choice, cols, err, integer, records, stat, sval, Filters, Out, Page, BASE_NOTE};
 use rusqlite::{params_from_iter, Connection};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -635,6 +635,13 @@ pub(super) fn query(c: &Connection, view: &str, o: &Value) -> Out<Value> {
     target.filter(&mut scope);
     let mut page_filter = Filters::history(o, true)?;
     target.filter(&mut page_filter);
+    // An originating day-drill record search is part of the selected cohort.
+    // The dialog's ordinary q still filters only its record table.
+    if let Some(q) = sval(o, "scopeQ")? {
+        let fixed = json!({"q":q});
+        scope.search(&fixed, &["title", "artist", "album", "uri"])?;
+        page_filter.search(&fixed, &["title", "artist", "album", "uri"])?;
+    }
     let mut lifetime = stats(c, &whole)?;
     add_account(c, target.uri(), &mut lifetime)?;
     let mut scoped = stats(c, &scope)?;
@@ -667,11 +674,19 @@ pub(super) fn query(c: &Connection, view: &str, o: &Value) -> Out<Value> {
         event_links(row);
     }
     let related = json!({"tracks":groups(c,&scope,"track",10)?,"artists":groups(c,&scope,"artist",10)?,"albums":groups(c,&scope,"album",10)?});
-    let result = json!({"view":view,"target":target.link(),"subject":subject,"selectedEvent":selected,"stats":scoped,"lifetimeStats":lifetime,
+    let mut result = json!({"view":view,"target":target.link(),"subject":subject,"selectedEvent":selected,"stats":scoped,"lifetimeStats":lifetime,
         "selection":{"from":o["from"],"to":o["to"],"media":o["media"]},"monthly":months,"years":years,
         "topMonths":top(&months),"topYears":top(&years),"breakdown":breakdown(c,&scope)?,"related":related,
         "official":official(c,target.uri())?,"summary":summary(&scoped),"columns":cols(EVENT_COLUMNS),"rows":rows,
         "total":total,"offset":p.offset,"limit":p.limit,"note":format!("{BASE_NOTE} {DETAIL_NOTE} 保存・プレイリストは通常データ取込時点の記載状況（いいえは取込資料に一致なし）、公式Wrappedは別資料です。")});
+    // Existing selections are byte-compatible when no explicit time range is supplied.
+    if !o["fromAt"].is_null() {
+        result["selection"]["fromAt"] = o["fromAt"].clone();
+        result["selection"]["toAtExclusive"] = o["toAtExclusive"].clone();
+    }
+    if let Some(q) = sval(o, "scopeQ")? {
+        result["selection"]["scopeQ"] = json!(q);
+    }
     Ok(result)
 }
 fn scope_for(c: &Connection, view: &str, o: &Value, result: &Value) -> Out<Option<Filters>> {

@@ -64,7 +64,11 @@ try{
   await preview.waitFor();await save.waitFor();await page.waitForFunction(()=>!document.querySelector('#studio-save').disabled);
   await root.locator('.studio-values summary').click();
   let details=await root.locator('.studio-values').innerText();
-  assert(!details.includes('Synthetic demo profile'));assert(!details.includes('spotify:track'));assert(!details.includes('Fictional Aurora'));assert(!details.includes('2026-03-15'));
+  assert(await page.locator('#studio-names').isChecked());assert(!(await page.locator('#studio-dates').isChecked()));
+  assert(!details.includes('Synthetic demo profile'));assert(!details.includes('spotify:track'));assert(details.includes('Fictional Aurora'));assert(!details.includes('2026-03-15'));
+  await page.locator('#studio-names').uncheck();await page.waitForFunction(()=>!document.querySelector('#studio-save').disabled);
+  details=await root.locator('.studio-values').innerText();assert(!details.includes('Fictional Aurora'));assert(!details.includes('2026-03-15'));
+  await page.locator('#studio-names').check();await page.waitForFunction(()=>!document.querySelector('#studio-save').disabled);
   for(const width of widths){
    await page.setViewportSize({width,height:960});
    assert(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'studio layout overflow '+code+' '+width);
@@ -100,7 +104,15 @@ try{
   await page.locator('#studio-names').check();await page.locator('#studio-dates').check();
   await root.locator('.studio-values').evaluate(d=>d.open=true);details=await root.locator('.studio-values').innerText();
   assert(details.includes('Fictional Aurora'));assert(details.includes('2026-03-15'));assert(details.includes('<img src='));assert.equal(await root.locator('img').count(),1);assert(!details.includes('spotify:track'));assert(!details.includes('Synthetic demo profile'));
-  await page.locator('#studio-names').uncheck();await page.locator('#studio-dates').uncheck();
+  await page.locator('#studio-names').uncheck();await page.locator('#studio-dates').uncheck();await page.waitForFunction(()=>!document.querySelector('#studio-save').disabled);
+  assert(!(await root.locator('.studio-values').innerText()).includes('Fictional Aurora'));
+  const anonymousPng=await preview.getAttribute('src');
+  await page.evaluate(()=>{window.__studioSave=null;});await save.click();
+  await page.waitForFunction(()=>window.__studioSave!==null&&!document.querySelector('#studio-save').disabled);
+  assert((await page.evaluate(()=>window.__studioSave.dataUrl))===anonymousPng,'anonymous-mode preview/export parity');
+  // Exercise the default-on name mode across all shapes. Use fictional creator names
+  // for the exported demo images so no real listening records appear in documentation.
+  await page.locator('#studio-group').selectOption('artist');await page.locator('#studio-names').check();await page.waitForFunction(()=>!document.querySelector('#studio-save').disabled);
   for(const kind of cards)for(const ratio of ratios)for(const theme of themes){
    await root.locator(`input[name="studio-kind"][value="${kind}"]`).check();
    await page.locator('#studio-ratio').selectOption(ratio);await page.locator('#studio-theme').selectOption(theme);
@@ -123,8 +135,8 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/studio-1440-light.png',fullPage:true});
    await page.setViewportSize({width:375,height:900});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:out+'/studio-375-light.png',fullPage:true});
    for(const outcome of ['cancel','error']){await page.evaluate(o=>{window.__saveOutcome=o;window.__studioSave=null;},outcome);await save.click();await page.waitForFunction(()=>window.__studioSave&&!document.querySelector('#studio-save').disabled);}
-   await page.locator('#studio-names').check();await page.locator('#studio-dates').check();await page.locator('#profile-select').selectOption('p2');
-   await page.waitForFunction(()=>!document.querySelector('#studio-names').checked&&!document.querySelector('#studio-dates').checked);
+   await page.locator('#studio-names').uncheck();await page.locator('#studio-dates').check();await page.locator('#profile-select').selectOption('p2');
+   await page.waitForFunction(()=>document.querySelector('#studio-names').checked&&!document.querySelector('#studio-dates').checked);
    await preview.waitFor();
   }
   await ctx.close();

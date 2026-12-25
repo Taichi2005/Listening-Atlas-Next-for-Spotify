@@ -1,6 +1,6 @@
 import {get,writable} from 'svelte/store';
 import ja from './ja';
-import {analysisErrorDescriptor} from "./data-listening"; import {habitsErrorDescriptor} from "./data-habits";
+import {analysisErrorDescriptor} from "./data-listening"; import {dayDetailErrorDescriptor} from "./data-day-detail"; import {habitsErrorDescriptor} from "./data-habits";
 
 export const locales=['ja','en','zh-CN','zh-TW','ko'] as const;
 export type Locale=typeof locales[number];
@@ -55,12 +55,12 @@ export function localizePayload<T>(value:T,code:Locale):T{
 const reverseJa=new Map(Object.entries(dictionaries.ja).filter(([k])=>k.startsWith('data.import.')||k.startsWith('data.error.')).map(([k,v])=>[v,k]));
 export function errorMessageKey(value:unknown):string{
  const raw=typeof value==='string'?value:value instanceof Error?value.message:'';
- return isMessageKey(raw)?raw:reverseJa.get(raw)??habitsErrorDescriptor(raw)?.key??analysisErrorDescriptor(raw)?.key??'data.error.generic';
+ return isMessageKey(raw)?raw:reverseJa.get(raw)??habitsErrorDescriptor(raw)?.key??dayDetailErrorDescriptor(raw)?.key??analysisErrorDescriptor(raw)?.key??'data.error.generic';
 }
 export function errorText(value:unknown,code:Locale):string{
  if(typeof value==='string'){
   if(isMessageKey(value))return translate(code,value);
-  const k=reverseJa.get(value);if(k)return translate(code,k);const desc=analysisErrorDescriptor(value)??habitsErrorDescriptor(value);if(desc)return translate(code,desc.key,'params' in desc?desc.params as Params:undefined);
+  const k=reverseJa.get(value);if(k)return translate(code,k);const desc=analysisErrorDescriptor(value)??habitsErrorDescriptor(value)??dayDetailErrorDescriptor(value);if(desc)return translate(code,desc.key,'params' in desc?desc.params as Params:undefined);
  }
  return translate(code,'data.error.generic',{},translate(code,'ui.app.047'));
 }

@@ -4,14 +4,14 @@
   import {onMount,onDestroy,tick,untrack} from 'svelte';
   import {query} from './bridge';
   import {duration,number,formatCell,titleText,type Row} from './model';
-  import {detailLabel,identityText,validTarget,targetFor,type DetailTarget,type DetailResult} from './detail';
+  import {detailLabel,identityText,validTarget,targetFor,exactTimeScope,workUri,type DetailTarget,type DetailResult} from './detail';
   import Icon from './Icon.svelte';
   import EntityButton from './EntityButton.svelte';
   import EventFacts from './EventFacts.svelte';
   import TechnicalChart from './TechnicalChart.svelte';
   import type {TechnicalChartSpec} from './technical';
-  interface Props {profileId:string;initial:DetailTarget;initialName:string;from:string;to:string;media?:string;dark:boolean;onClose:()=>void;onStudio?:(period:{from:string;to:string})=>void}
-  let {profileId,initial,initialName,from,to,media='',dark,onClose,onStudio}:Props=$props();
+  interface Props {profileId:string;initial:DetailTarget;initialName:string;from:string;to:string;media?:string;fromAt?:string;toAtExclusive?:string;scopeQ?:string;dark:boolean;onClose:()=>void;onStudio?:(period:{from:string;to:string})=>void}
+  let {profileId,initial,initialName,from,to,media='',fromAt,toAtExclusive,scopeQ,dark,onClose,onStudio}:Props=$props();
   let dialog:HTMLDialogElement;
   let body:HTMLDivElement;
   let target=$state<DetailTarget>(untrack(()=>initial));
@@ -20,7 +20,7 @@
   let event=$state<DetailResult|null>(null);
   let displayData=$derived($locale.localize(data));let displayEvent=$derived($locale.localize(event));
   let loading=$state(true),eventLoading=$state(false),error=$state(''),eventError=$state(''),message=$state('');
-  let all=$state(untrack(()=>!from&&!to)),offset=$state(0),search=$state(''),sort=$state('newest');
+  let all=$state(untrack(()=>!from&&!to&&!exactTimeScope(fromAt,toAtExclusive))),offset=$state(0),search=$state(''),sort=$state('newest');
   let seq=0,eventSeq=0,disposed=false;
   const limit=30;
   let title=$derived(data?.subject?.title||data?.subject?.artist||data?.subject?.album||titleText(data?.event??{})||initialName);
@@ -31,12 +31,14 @@
   }
   onMount(()=>{dialog.showModal();void load(true);});
   onDestroy(()=>{disposed=true;seq++;eventSeq++;});
-  function scope(){return {...(all?{}:{...(from?{from}:{}),...(to?{to}:{})}),...(media&&!target.opts.media?{media}:{})};}
+    let exact=$derived(exactTimeScope(fromAt,toAtExclusive));
+  function scope(){return {...(all?{}:{...(from?{from}:{}),...(to?{to}:{}),...(exact??{}),...(scopeQ?{scopeQ}:{})}),...(media&&!target.opts.media?{media}:{})};}
+  function identityOpts(selected:DetailTarget){const opts={...selected.opts};for(const key of ['from','to','fromAt','toAtExclusive','scopeQ'])delete opts[key];return opts;}
   async function load(resetEvent=false){
     const request=++seq,selected=target;
     loading=true;error='';message='';
     if(resetEvent){eventSeq++;event=null;eventError='';}
-    const options=selected.view==='play_detail'?selected.opts:{...selected.opts,...scope(),offset,limit,sort,...(search.trim()?{q:search.trim()}:{})};
+    const options=selected.view==='play_detail'?{id:selected.opts.id}:{...identityOpts(selected),...scope(),offset,limit,sort,...(search.trim()?{q:search.trim()}:{})};
     const detailPromise=query(profileId,selected.view,options);
     const eventId=selected.view==='track_detail'?selected.opts.eventId:undefined;
     if(resetEvent&&typeof eventId==='number'){
@@ -71,7 +73,7 @@
   const categoryNames:Record<string,string>=$derived({platform:$locale.t("ui.detail-dialog.006"),reasonStart:$locale.t("ui.detail-dialog.007"),reasonEnd:$locale.t("ui.detail-dialog.008"),skipped:$locale.t("ui.detail-dialog.009"),shuffle:$locale.t("ui.detail-dialog.010"),offline:$locale.t("ui.detail-dialog.011"),tracks:$locale.t("ui.app.127"),artists:$locale.t("ui.app.128"),albums:$locale.t("ui.app.129")});
 </script>
 <dialog class="detail-dialog" bind:this={dialog} aria-labelledby="detail-title" onclose={onClose}>
-  <header class="detail-header"><div><span class="eyebrow">{$locale.t("ui.detail-dialog.012")}</span><h2 id="detail-title" tabindex="-1">{$locale.read((detailLabel(target.view)))}</h2><p>{$locale.read((displayData?.subject?.title||displayData?.subject?.artist||displayData?.subject?.album||(displayData?.event?titleText(displayData.event):initialName)))}</p></div><div class="detail-header-actions">{#if onStudio}<button class="outline-button" onclick={()=>onStudio?.({from:all?"":from,to:all?"":to})}><Icon name="studio" size={16}/>{$locale.t("ui.next.studio.entry")}</button>{/if}{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>{$locale.t("ui.detail-dialog.013")}</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>{$locale.t("ui.detail-dialog.014")}</button></div></header>
+  <header class="detail-header"><div><span class="eyebrow">{$locale.t("ui.detail-dialog.012")}</span><h2 id="detail-title" tabindex="-1">{$locale.read((detailLabel(target.view)))}</h2><p>{$locale.read((displayData?.subject?.title||displayData?.subject?.artist||displayData?.subject?.album||(displayData?.event?titleText(displayData.event):initialName)))}</p></div><div class="detail-header-actions">{#if onStudio&&(!exact||all)}<button class="outline-button" onclick={()=>onStudio?.({from:all?"":from,to:all?"":to})}><Icon name="studio" size={16}/>{$locale.t("ui.next.studio.entry")}</button>{/if}{#if trail.length}<button class="outline-button" disabled={loading} onclick={back}><Icon name="left" size={16}/>{$locale.t("ui.detail-dialog.013")}</button>{/if}<button class="outline-button" onclick={dismiss}><Icon name="close" size={16}/>{$locale.t("ui.detail-dialog.014")}</button></div></header>
   <div class="detail-body" bind:this={body}>
     {#if loading&&!displayData}<div class="loading-panel"><span class="spinner"></span>{$locale.t("ui.detail-dialog.015")}</div>{/if}
     {#if error}<div class="notice" role="alert"><Icon name="info" size={17}/><span>{$locale.text(error)}</span><button class="outline-button compact" onclick={()=>load(true)}>{$locale.t("ui.app.016")}</button></div>{/if}
@@ -79,11 +81,11 @@
     {#if displayData}
       {#if target.view==='play_detail'}
         <section class="detail-block"><h3>{$locale.t("ui.detail-dialog.016")}</h3>{#if displayData.event}<EventFacts row={displayData.event} columns={displayData.columns}/>{:else}<p class="subtle">{$locale.t("ui.detail-dialog.017")}</p>{/if}
-          {#if validTarget(displayData.target)}<button class="primary-button" data-detail-focus="record-track" onclick={()=>go(validTarget(displayData?.target)!)}>{$locale.t("ui.detail-dialog.018")} <Icon name="chevron" size={15}/></button>{/if}
+          {#if validTarget(displayData.target)&&(!exact||workUri(displayData.event?.uri))}<button class="primary-button" data-detail-focus="record-track" onclick={()=>go(validTarget(displayData?.target)!)}>{$locale.t("ui.detail-dialog.018")} <Icon name="chevron" size={15}/></button>{/if}
         </section>
       {:else}
         <div class="detail-identity"><div class="detail-identity-icon"><Icon name="music" size={30}/></div><div><h3>{displayData.subject?.title||displayData.subject?.artist||displayData.subject?.album||initialName}</h3><p>{[displayData.subject?.artist,displayData.subject?.album].filter(Boolean).join(' · ')}</p><span class="subtle">{$locale.read((identityText(displayData.subject?.identity)))}</span>{#if displayData.subject?.evidence}<p class="subtle">{displayData.subject.evidence}</p>{/if}</div><EntityButton uri={displayData.subject?.uri} title={displayData.subject?.title??initialName} onError={m=>message=m}/></div>
-        <div class="detail-scope"><div><strong>{$locale.t("ui.detail-dialog.019")}</strong><p class="subtle">{all?$locale.t("ui.detail-dialog.020"):[from?$locale.date(from):$locale.t("ui.detail-dialog.021"),to?$locale.date(to):$locale.t("ui.detail-dialog.022")].join(' ～ ')+' JST'}</p></div><div class="segmented"><button class:chosen={!all} disabled={!from&&!to||loading} onclick={()=>setAll(false)}>{$locale.t("ui.detail-dialog.023")}</button><button class:chosen={all} disabled={loading} onclick={()=>setAll(true)}>{$locale.t("ui.app.103")}</button></div></div>
+        <div class="detail-scope"><div><strong>{$locale.t("ui.detail-dialog.019")}</strong><p class="subtle">{#if !all&&exact}<span class="detail-exact-range">{$locale.date(exact.fromAt)} — {$locale.date(exact.toAtExclusive)}<br/>{$locale.t("ui.day.halfOpen")}</span>{:else}{all?$locale.t("ui.detail-dialog.020"):[from?$locale.date(from):$locale.t("ui.detail-dialog.021"),to?$locale.date(to):$locale.t("ui.detail-dialog.022")].join(' ～ ')+' JST'}{/if}</p></div><div class="segmented"><button class:chosen={!all} disabled={!from&&!to&&!exact||loading} onclick={()=>setAll(false)}>{$locale.t("ui.detail-dialog.023")}</button><button class:chosen={all} disabled={loading} onclick={()=>setAll(true)}>{$locale.t("ui.app.103")}</button></div></div>
         {#if displayData.stats}
           <div class="detail-stat-grid">
             <div class="detail-stat"><span>{$locale.t("ui.app.132")}</span><strong>{$locale.read((typeof displayData.stats.ms==='number'?duration(displayData.stats.ms):'—'))}</strong></div>

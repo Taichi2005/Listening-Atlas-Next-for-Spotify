@@ -20,7 +20,7 @@
   import HistoryUpdateDialog from './lib/HistoryUpdateDialog.svelte';
   import AtlasStudio from './lib/studio/AtlasStudio.svelte';
   import type {Period} from './lib/advanced';
-  import {type DetailTarget,type DetailOpen} from './lib/detail';
+  import {exactTimeScope,type DetailTarget,type DetailOpen} from './lib/detail';
   import TechnicalCharts from './lib/TechnicalCharts.svelte';
   import ImportResultSummary from './lib/ImportResultSummary.svelte';
   import {dayEpoch,epochDay,DAY,type TimelineBookmark} from './lib/timeline';
@@ -83,7 +83,7 @@
   let sort = $state('newest');
   let year = $state('');
   let wrappedRawOpen=$state(false);
-  let detail=$state<{profile:string;target:DetailTarget;name:string;from:string;to:string;media:string;trigger:HTMLElement}|null>(null);
+  let detail=$state<{profile:string;target:DetailTarget;name:string;from:string;to:string;media:string;fromAt?:string;toAtExclusive?:string;scopeQ?:string;trigger:HTMLElement}|null>(null);
   let wrappedYears = $state<number[]>([]);
   let listId = $state<number | undefined>(undefined);
   let techSection = $state('metrics');
@@ -572,7 +572,10 @@
   function backToLists(){const previous=playlistReturn;listId=undefined;offset=previous?.offset??0;search=previous?.search??'';q=previous?.q??'';playlistReturn=null;window.scrollTo({top:0,behavior:'instant'});}
   const openDetail:DetailOpen=(target,row,trigger,range)=>{
     if(!profileId)return;
-    detail={profile:profileId,target:{view:target.view,opts:{...target.opts}},name:titleText(row),from:range?.from??(temporal?from:''),to:range?.to??(temporal?to:''),media:range?.media??(temporal&&view!=='technical'?media:''),trigger};
+        const bounded=exactTimeScope(range?.fromAt,range?.toAtExclusive)??exactTimeScope(target.opts.fromAt,target.opts.toAtExclusive);
+    const targetFrom=typeof target.opts.from==='string'&&validDate(target.opts.from)?target.opts.from:undefined;
+    const targetTo=typeof target.opts.to==='string'&&validDate(target.opts.to)?target.opts.to:undefined;
+    detail={profile:profileId,target:{view:target.view,opts:{...target.opts}},name:titleText(row),from:range?.from??targetFrom??(temporal?from:''),to:range?.to??targetTo??(temporal?to:''),media:range?.media??(temporal&&view!=='technical'?media:''),...(bounded??{}),scopeQ:range?.scopeQ??(typeof target.opts.scopeQ==="string"?target.opts.scopeQ:undefined),trigger};
   };
   async function closeDetail(){
     const trigger=detail?.trigger;detail=null;await tick();
@@ -831,7 +834,7 @@
         <div class="insight-view" hidden={view!=='time_machine'}>{#key profileId}<TimeMachineView {profileId} from={view==='time_machine'?from:historyOrigin?.from??''} to={view==='time_machine'?to:historyOrigin?.to??''} media={view==='time_machine'?media:historyOrigin?.media??''} {dark} {refreshId} onPeriod={periodHistory} onDetail={openDetail} {onError}/>{/key}</div>
       {/if}
       {#if updateOpen}<HistoryUpdateDialog {profileId} profileName={currentProfile?.name??""} onClose={closeUpdate} onCommitted={()=>{refreshId++;offset=0;artworkEpoch++;}}/>{/if}
-      {#if detail}<DetailDialog onStudio={openStudio} profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} {dark} onClose={closeDetail}/>{/if}
+      {#if detail}<DetailDialog onStudio={openStudio} profileId={detail.profile} initial={detail.target} initialName={detail.name} from={detail.from} to={detail.to} media={detail.media} fromAt={detail.fromAt} toAtExclusive={detail.toAtExclusive} scopeQ={detail.scopeQ} {dark} onClose={closeDetail}/>{/if}
       {#if artDialog}<ArtworkDialog profileId={artDialog.profile} title={artDialog.title} identity={artDialog.key} displayLocal={artworks[artworkToken(artDialog.key)]} displayOnline={onlineItemFor(artDialog.key,onlineItems)} {onlineEnabled} {onlineBusy} {onError} onClose={closeArtwork} onUpdated={()=>artworkEpoch++}/>{/if}
       <footer class="workspace-footer"><span>LISTENING ATLAS NEXT</span><span>{$locale.t("ui.app.177")}</span></footer>
     </main>

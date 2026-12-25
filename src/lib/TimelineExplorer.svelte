@@ -1,13 +1,13 @@
 <script lang="ts">
   import {locale,message as messageKey,setLanguage,languageOptions} from "./i18n";
 
-  import {onDestroy,untrack} from 'svelte';
+  import {onDestroy,untrack,tick} from 'svelte';
   import {query} from './bridge';
   import Icon from './Icon.svelte';
   import Stats from './Stats.svelte';
   import Empty from './Empty.svelte';
   import TimelineRail from './TimelineRail.svelte';
-  import TimelinePlot from './TimelinePlot.svelte';
+  import TimelinePlot from './TimelinePlot.svelte';import DayExplorer from './DayExplorer.svelte';
   import {number,duration,titleText,type Row} from './model';
   import {targetFor,type DetailOpen} from './detail';
   import {type Bucket,type DayRange,type Grain,type TimelineResult,type TimelineBookmark,type TimelineSelection,validRange,clampRange,equalRange,dayEpoch,epochDay,daysIn,DAY,grainLabel,rangeText,bucketLabel,preciseDuration} from './timeline';
@@ -28,7 +28,9 @@
   let draftTo=$state('');
   let draftGrain=$state<Grain>('month');
   let drillKey=$state('');
-  let preview=$state<DayRange|null>(null);
+    let preview=$state<DayRange|null>(null);
+  let selectedDay=$state<string|null>(null);
+  let dayOrigin:{scroll:number;trigger:HTMLElement|null;key:string}|null=null;
   let seq=0;
   let disposed=false;
   let zoomTimer:ReturnType<typeof setTimeout>|undefined;
@@ -42,7 +44,7 @@
   });
   onDestroy(()=>{disposed=true;seq++;clearTimeout(zoomTimer);});
   function resetScope(scope:Scope,_revision:number){
-    seq++;cancelled();activeScope=scope;data=null;selection=null;confirmed=null;trail=[];error='';rangeError='';draftFrom='';draftTo='';draftGrain='month';drillKey='';
+    seq++;cancelled();selectedDay=null;dayOrigin=null;activeScope=scope;data=null;selection=null;confirmed=null;trail=[];error='';rangeError='';draftFrom='';draftTo='';draftGrain='month';drillKey='';
         if(scope.id){
       const bookmark=!initialUsed?initialBookmark:null;initialUsed=true;
       if(bookmark){trail=bookmark.trail.slice(-20).map(copy);void load(scope,copy(bookmark.selection));}
@@ -66,7 +68,7 @@
         confirmed=copy(selection);draftFrom=next.range.from;draftTo=next.range.to;draftGrain=selection.grain;
       }else{selection=null;confirmed=null;draftFrom='';draftTo='';}
       onBookmark?.(confirmed?{selection:copy(confirmed),trail:trail.map(copy)}:null);
-      drillKey=next.grain!=='day'?next.rows[0]?.key??'':'';
+      drillKey=next.rows[0]?.key??'';
       rangeError='';
     }catch{
       if(!disposed&&request===seq)error=messageKey("ui.timeline-explorer.001");
@@ -94,13 +96,31 @@
       commit(range,'auto');
     },180);
   }
-  function drill(row:Bucket){
-    if(data?.grain==='day'||loading||preview)return;
+  async function openDay(row:Bucket,trigger?:HTMLElement){
+    if(!data?.range||data.grain!=='day'||row.from!==row.to||row.key!==row.from||!validRange({from:row.key,to:row.key})||row.key<data.range.from||row.key>data.range.to||loading||preview)return;
+    const active=document.getElementById('tl-drill');
+    dayOrigin={scroll:window.scrollY,trigger:trigger??active,key:row.key};
+    drillKey=row.key;cancelled();selectedDay=row.key;
+    await tick();
+    if(selectedDay===row.key)document.querySelector('.day-explorer')?.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  async function closeDay(){
+    const origin=dayOrigin,key=selectedDay;selectedDay=null;dayOrigin=null;
+    await tick();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    if(!origin||!key||selectedDay)return;
+    const direct=origin.trigger?.isConnected&&origin.trigger.getClientRects().length?origin.trigger:undefined;
+    const fallback=[...document.querySelectorAll<HTMLElement>('[data-day-drill]')].find(el=>el.dataset.dayDrill===origin.key);
+    (direct??fallback??document.getElementById('tl-drill'))?.focus({preventScroll:true});
+    window.scrollTo({top:origin.scroll,left:0,behavior:'instant'});
+  }
+  function drill(row:Bucket,trigger?:HTMLElement){
+    if(loading||preview)return;
+    if(data?.grain==='day'){void openDay(row,trigger);return;}
     commit({from:row.from,to:row.to},'day',data?.grain==='month'?row.key:undefined);
   }
-  function drillSelected(){
+  function drillSelected(e:MouseEvent){
     const row=data?.rows.find(r=>r.key===drillKey);
-    if(row)drill(row);
+    if(row)drill(row,e.currentTarget instanceof HTMLElement?e.currentTarget:undefined);
   }
   function resetRange(){if(data?.domain)commit(data.domain,activeScope.opts.from||activeScope.opts.to?'auto':'month');}
   function previousRange(){
@@ -134,6 +154,10 @@
 {:else if displayData && (!displayData.domain||!displayData.range)}
   <div class="panel"><Empty icon="folder" title={$locale.t("ui.app.160")} text={$locale.t("ui.timeline-explorer.009")}/></div>
 {:else if displayData?.domain && displayData.range}
+  {#if selectedDay}
+    {#key selectedDay}<DayExplorer {profileId} day={selectedDay} range={displayData.range} filters={activeScope.opts} {media} {onDetail} onBack={closeDay}/>{/key}
+  {/if}
+  <div class="timeline-explorer-content" hidden={selectedDay!==null}>
   <section class="timeline-summary" aria-label={$locale.t("ui.timeline-explorer.010")}>
     <div class="timeline-summary-head"><span class="eyebrow">{$locale.t("ui.timeline-explorer.011")}</span><strong>{$locale.read((rangeText(displayData.range)))}（JST）</strong><span class="chip">{$locale.read((grainLabel(displayData.grain)))} · {$locale.read((number(daysIn(displayData.range))))}{$locale.t("ui.app.108")}</span></div>
     <Stats items={displayData.summary}/>
@@ -147,7 +171,7 @@
     </div>
     {#if error}<div class="notice" role="alert"><Icon name="info" size={16}/><span>{$locale.text(error)}</span><button class="outline-button compact" onclick={retry}>{$locale.t("ui.app.016")}</button></div>{/if}
     {#if loading||preview}<div class="timeline-loading" role="status"><span class="spinner"></span><span>{$locale.read((preview?$locale.t("ui.timeline-explorer.029")+rangeText(preview):$locale.t("ui.timeline-explorer.030")))} {$locale.t("ui.timeline-explorer.031")}</span></div>{/if}
-    <TimelinePlot rows={displayData.rows} grain={displayData.grain} {dark} onDrill={drill}/>
+    <TimelinePlot rows={displayData.rows} grain={displayData.grain} {dark} onDrill={drill}/>{#if displayData.grain==="day"}<p class="subtle day-drill-hint"><Icon name="info" size={15}/> {$locale.t("ui.day.hint")}</p>{/if}
     <div class="timeline-rule"><Icon name="info" size={15}/><span>{$locale.t("ui.timeline-explorer.032")}</span></div>
     <TimelineRail rail={displayData.rail} domain={displayData.domain} range={displayData.range} {dark} onRange={zoom}/>
     <form class="timeline-range-form" onsubmit={submitRange}>
@@ -158,8 +182,8 @@
     </form>
     <div class="timeline-quick">
       <button class="text-button compact" onclick={()=>newestDays(30)}>{$locale.t("ui.timeline-explorer.038")}</button><span class="subtle">{$locale.t("ui.timeline-explorer.039")}</span>
-      {#if displayData.grain!=='day'&&displayData.rows.length}
-        <div class="filter-group timeline-drill"><label for="tl-drill">{displayData.grain==='month'?$locale.t("ui.timeline-explorer.040"):$locale.t("ui.timeline-explorer.041")}</label><select id="tl-drill" bind:value={drillKey}>{#each displayData.rows as row}<option value={row.key}>{$locale.date(row.key)}</option>{/each}</select><button class="outline-button compact" disabled={!drillKey||loading||Boolean(preview)} onclick={drillSelected}>{$locale.t("ui.timeline-explorer.042")}</button></div>
+      {#if displayData.rows.length}
+        <div class="filter-group timeline-drill"><label for="tl-drill">{displayData.grain==='day'?$locale.t("ui.day.select"):displayData.grain==='month'?$locale.t("ui.timeline-explorer.040"):$locale.t("ui.timeline-explorer.041")}</label><select id="tl-drill" bind:value={drillKey}>{#each displayData.rows as row}<option value={row.key}>{$locale.date(row.key)}</option>{/each}</select><button class="outline-button compact" disabled={!drillKey||loading||Boolean(preview)} onclick={drillSelected}>{$locale.t(displayData.grain==="day"?"ui.day.open":"ui.timeline-explorer.042")}</button></div>
       {/if}
     </div>
     {#if rangeError}<p class="error-text" role="alert">{$locale.text(rangeError)}</p>{/if}
@@ -171,14 +195,15 @@
     {#if displayData.rows.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div class="table-scroll timeline-table" tabindex="0" role="region" aria-label={$locale.t("ui.timeline-explorer.047")}>
-        <table><thead><tr><th scope="col">{$locale.t("ui.app.102")}</th><th scope="col">{$locale.t("ui.timeline-explorer.048")}</th><th scope="col" class="num">{$locale.t("ui.app.132")}</th><th scope="col" class="num">{$locale.t("ui.app.131")}</th><th scope="col" class="num">{$locale.t("ui.import-result-summary.001")}</th><th scope="col" class="num">0ms</th><th scope="col" class="num">{$locale.t("ui.detail-dialog.034")}</th><th scope="col">{$locale.t("ui.timeline-explorer.049")}</th>{#if displayData.grain!=='day'}<th scope="col">{$locale.t("ui.timeline-explorer.050")}</th>{/if}</tr></thead>
+        <table><thead><tr><th scope="col">{$locale.t("ui.app.102")}</th><th scope="col">{$locale.t("ui.timeline-explorer.048")}</th><th scope="col" class="num">{$locale.t("ui.app.132")}</th><th scope="col" class="num">{$locale.t("ui.app.131")}</th><th scope="col" class="num">{$locale.t("ui.import-result-summary.001")}</th><th scope="col" class="num">0ms</th><th scope="col" class="num">{$locale.t("ui.detail-dialog.034")}</th><th scope="col">{$locale.t("ui.timeline-explorer.049")}</th><th scope="col">{$locale.t("ui.timeline-explorer.050")}</th></tr></thead>
           <tbody>{#each displayData.rows as row}<tr>
             <td class="primary-cell">{$locale.date(row.key)}</td><td>{$locale.date(row.from)} ～ {$locale.date(row.to)}</td>
             <td class="num">{$locale.read((preciseDuration(row.ms)))}{#if row.ms!==null}<small class="exact-ms">{$locale.read((number(row.ms)))} ms</small>{/if}</td>
             <td class="num">{$locale.read((number(row.plays)))}</td><td class="num">{$locale.read((number(row.events)))}</td><td class="num">{$locale.read((number(row.zero)))}</td><td class="num">{$locale.read((number(row.missing)))}</td><td>{$locale.read((bucketLabel(row)))}</td>
-            {#if displayData.grain!=='day'}<td><button class="text-button" aria-label={$locale.date(row.key)+$locale.t("ui.timeline-explorer.051")} disabled={loading||Boolean(preview)} onclick={()=>drill(row)}>{$locale.t("ui.timeline-explorer.042")} <Icon name="chevron" size={13}/></button></td>{/if}
+            <td><button class="text-button" data-day-drill={displayData.grain==="day"?row.key:undefined} aria-label={displayData.grain==="day"?$locale.date(row.key)+" · "+$locale.t("ui.day.open"):$locale.date(row.key)+$locale.t("ui.timeline-explorer.051")} disabled={loading||Boolean(preview)} onclick={e=>drill(row,e.currentTarget)}>{$locale.t(displayData.grain==="day"?"ui.day.open":"ui.timeline-explorer.042")} <Icon name="chevron" size={13}/></button></td>
           </tr>{/each}</tbody></table>
       </div>
     {:else}<div class="empty"><p>{$locale.t("ui.timeline-explorer.052")}</p></div>{/if}
   </section>
+  </div>
 {/if}

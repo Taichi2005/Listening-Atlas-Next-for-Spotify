@@ -785,6 +785,20 @@ const rows = {
     "不同专辑",
     "不同專輯",
     "서로 다른 앨범"
+  ],
+  "namesOn": [
+    "既定で記録された名称を表示します。共有前に必要ならオフにしてください。",
+    "Recorded names are shown by default. Turn this off to hide them before sharing.",
+    "默认显示原记录名称。分享前可关闭此选项以隐藏名称。",
+    "預設顯示原記錄名稱。分享前可關閉此選項以隱藏名稱。",
+    "기본적으로 기록된 이름을 표시합니다. 공유 전에 숨기려면 이 옵션을 끄세요."
+  ],
+  "privacyControlsHelp": [
+    "名称と期間の日付は、プレビュー上のチェックで切り替えられます。",
+    "Use the checkboxes above the preview to choose whether names and dates appear.",
+    "使用预览上方的复选框选择是否显示名称与日期。",
+    "使用預覽上方的核取方塊選擇是否顯示名稱與日期。",
+    "미리보기 위 체크 상자에서 이름과 날짜 표시 여부를 선택할 수 있습니다."
   ]
 } as const;
 export type StudioKey=keyof typeof rows;

@@ -354,3 +354,85 @@ fn verify_060_isolated_history() {
         "Read-only preview migrated the isolated legacy profile");
     println!("Isolated 3-source legacy profile: habit/Studio aggregate equality, Time Machine, retention, deterministic unique Mix, same-original-history ZIP no changes, existing analyses unchanged.");
 }
+
+/// Read-only spot checks against an operator-created isolated profile COPY.
+/// No dates, counts, names, identifiers or paths are printed. Skipped in CI.
+#[test]
+#[ignore = "operator-created isolated day-detail profile copy; local only"]
+fn verify_061_isolated_day_detail() {
+    use rusqlite::{Connection, OpenFlags, params};
+    use serde_json::json;
+    let path = PathBuf::from(std::env::var_os("ATLAS_DAY_VERIFY_DB").expect("Isolated copy required"));
+    assert!(
+        path.file_name().and_then(|s|s.to_str())==Some("atlas-day-detail-verify.sqlite3") &&
+        path.parent().and_then(|p|p.file_name()).and_then(|s|s.to_str()).is_some_and(|s|s.starts_with("private-day-verify-")),
+        "Only a dedicated isolated backup is accepted"
+    );
+    let c=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY|OpenFlags::SQLITE_OPEN_NO_MUTEX).expect("Cannot read isolated copy");
+    c.pragma_update(None,"query_only",true).expect("Read-only guard failed");
+    assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|v|v=="ok"),"Isolated copy integrity");
+    let mut days=Vec::<String>::new();
+    for sql in [
+        "SELECT date(min(ts),'unixepoch','+9 hours') FROM history",
+        "SELECT date(max(ts),'unixepoch','+9 hours') FROM history",
+        "SELECT date(ts,'unixepoch','+9 hours') d FROM history GROUP BY d ORDER BY count(*) DESC,d LIMIT 1",
+    ] {
+        if let Ok(d)=c.query_row(sql,[],|r|r.get::<_,String>(0)){if !days.contains(&d){days.push(d);}}
+    }
+    assert!(!days.is_empty(),"Isolated copy has no observed days");
+    const COUNT:&str="count(*),count(CASE WHEN ms>0 THEN 1 END),count(CASE WHEN ms>=30000 THEN 1 END),count(CASE WHEN ms=0 THEN 1 END),count(CASE WHEN ms IS NULL OR ms<0 THEN 1 END),sum(CASE WHEN ms>=0 THEN ms END)";
+    fn independent(c:&Connection, d:&str, media:&str, hour:Option<i64>, minute:Option<i64>)->(i64,i64,i64,i64,i64,Option<i64>) {
+        let sql=format!("SELECT {COUNT} FROM history WHERE date(ts,'unixepoch','+9 hours')=?1 AND (?2='all' OR media=?2) AND (?3 IS NULL OR cast(strftime('%H',ts,'unixepoch','+9 hours') AS INTEGER)=?3) AND (?4 IS NULL OR cast(strftime('%M',ts,'unixepoch','+9 hours') AS INTEGER)=?4)");
+        c.query_row(&sql,params![d,media,hour,minute],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).expect("Independent local aggregate failed")
+    }
+    fn agree(v:&serde_json::Value,n:(i64,i64,i64,i64,i64,Option<i64>)) {
+        assert!(v["events"].as_i64()==Some(n.0)&&v["plays"].as_i64()==Some(n.1)&&v["plays30"].as_i64()==Some(n.2)&&v["zero"].as_i64()==Some(n.3)&&v["missing"].as_i64()==Some(n.4)&&v["ms"].as_i64()==n.5,"Day/time aggregate differs from independent SQLite");
+    }
+    fn select_max(bins:&[serde_json::Value])->usize {
+        bins.iter().enumerate().max_by_key(|(_,b)|b["events"].as_i64().unwrap_or(0)).map(|(i,_)|i).unwrap_or(0)
+    }
+    for d in days {
+        for media in ["all","music"] {
+            let o=json!({"day":d,"from":d,"to":d,"media":media,"limit":40,"trackLimit":40});
+            let day=analysis::query(&c,"day_detail",&o).expect("Day detail failed");
+            let expected=independent(&c,&d,media,None,None);
+            agree(&day["dayStats"],expected);
+            agree(&day["stats"],expected);
+            assert!(day["total"].as_i64()==Some(expected.0),"Day history total differs");
+            assert!(day["rows"].as_array().is_some_and(|r|r.len()<=40),"Day page not bounded");
+            let timeline=analysis::query(&c,"timeline",&json!({"from":d,"to":d,"grain":"day","media":media})).expect("Old daily graph failed");
+            if let Some(bin)=timeline["rows"].as_array().and_then(|r|r.first()) {
+                for key in ["events","plays","zero","missing","ms"]{
+                    assert!(bin[key]==day["dayStats"][key],"Old daily graph differs from day detail");
+                }
+            }
+            let hours=day["hours"].as_array().expect("Hour bins missing");
+            assert!(hours.len()==24,"Hour bins count");
+            for(i,h)in hours.iter().enumerate(){agree(h,independent(&c,&d,media,Some(i as i64),None));}
+            let hour=select_max(hours) as i64;
+            let mut hour_opts=o.clone();hour_opts["hour"]=json!(hour);
+            let hr=analysis::query(&c,"day_detail",&hour_opts).expect("Hour detail failed");
+            agree(&hr["stats"],independent(&c,&d,media,Some(hour),None));
+            assert!(hr["hours"]==day["hours"],"Fixed hour rail moved");
+            let mins=hr["minutes"].as_array().expect("Minute bins missing");
+            assert!(mins.len()==60,"Minute bins count");
+            for(i,m)in mins.iter().enumerate(){agree(m,independent(&c,&d,media,Some(hour),Some(i as i64)));}
+            let minute=select_max(mins) as i64;
+            let mut min_opts=hour_opts;min_opts["minute"]=json!(minute);
+            let mn=analysis::query(&c,"day_detail",&min_opts).expect("Minute detail failed");
+            agree(&mn["stats"],independent(&c,&d,media,Some(hour),Some(minute)));
+            assert!(mn["hours"]==day["hours"]&&mn["minutes"]==hr["minutes"],"Minute selection changed fixed rails");
+            if let Some(t)=hr["tracks"].as_array().and_then(|r|r.iter().find(|r|r["detailKey"]["view"]=="track_detail")){
+                let scoped=analysis::query(&c,"track_detail",&t["detailKey"]["opts"]).expect("Scoped track detail failed");
+                assert!(scoped["stats"]["events"]==t["events"]&&scoped["stats"]["ms"]==t["ms"],"Scoped track detail disagrees with hour ranking");
+                assert!(scoped["selection"]["fromAt"]==hr["selection"]["fromAt"]&&scoped["selection"]["toAtExclusive"]==hr["selection"]["toAtExclusive"],"Scoped track lost exact time");
+            }
+            if let Some(r)=mn["rows"].as_array().and_then(|r|r.first()){
+                let event=analysis::query(&c,"play_detail",&r["recordKey"]["opts"]).expect("Single-play query failed");
+                assert!(event["event"]["id"]==r["id"]&&event["event"]["ts"]==r["ts"]&&event["event"]["ms"]==r["ms"],"Individual play differs");
+            }
+        }
+    }
+    assert!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0)).is_ok_and(|v|v=="ok"),"Isolated copy integrity after read");
+    println!("Isolated day/hour/minute: independent totals, previous daily timeline, fixed rails, media scope, exact track/play detail, bounded pages and read-only integrity all agree.");
+}

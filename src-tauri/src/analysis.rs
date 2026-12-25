@@ -4,6 +4,7 @@ use serde_json::Value;
 
 mod artwork_keys;
 mod coverage;
+mod day_detail;
 mod discovery;
 mod habits;
 mod time_machine;
@@ -18,6 +19,7 @@ pub fn query(c: &Connection, view: &str, opts: &Value) -> Result<Value, String> 
     }
     let mut result = match view {
         "habits" => habits::query(c, opts),
+        "day_detail" => day_detail::query(c, opts),
         "time_machine" => time_machine::query(c, opts),
         "retention" => retention::query(c, opts),
         "mix" => mix::query(c, opts),

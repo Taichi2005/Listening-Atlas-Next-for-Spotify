@@ -11,12 +11,12 @@
  let preset=$state<Preset>('current'),year=$state(''),month=$state(''),customFrom=$state(''),customTo=$state('');
  let kind=$state<CardKind>('receipt'),metric=$state<CardMetric>('time'),group=$state<CardGroup>('track'),ratio=$state<CardRatio>('square');
  let cardTheme=$state<CardTheme|null>(null),cardLanguage=$state<Locale|'follow'>('follow'),top=$state(5);
- let showNames=$state(false),showDates=$state(false);
+ let showNames=$state(true),showDates=$state(false);
  let retryId=$state(0),anchor=$state<{key:string;summary:StudioSummary}|null>(null);
  let loaded=$state<{key:string;data:StudioData}|null>(null);
  let anchorError=$state(''),loadError=$state(''),renderError=$state(false),saving=$state(false),notice=$state<StudioKey|null>(null);
  let preview=$state.raw<{card:CardModel;url:string}|null>(null),imageLoaded=$state('');
- let disposed=false,anchorSeq=0,dataSeq=0,identity='';
+ let disposed=false,anchorSeq=0,dataSeq=0,identity='',privacyIdentity='';
  let rootKey=$derived(JSON.stringify([profileId,media,refreshId]));
  let coverage=$derived(anchor?.key===rootKey?anchor.summary.coverage:null);
  let range=$derived(resolvePeriod(preset,{from,to},coverage,year,month,{from:customFrom,to:customTo}));
@@ -33,7 +33,9 @@
    untrack(()=>{
      anchor=null;loaded=null;anchorError='';loadError='';notice=null;dataSeq++;
      if(identity!==key){
-       identity=key;showNames=false;showDates=false;customFrom='';customTo='';year='';month='';preset='current';
+       identity=key;
+       if(privacyIdentity!==id){privacyIdentity=id;showNames=true;showDates=false;}
+       customFrom='';customTo='';year='';month='';preset='current';
      }
      const request=++anchorSeq;
      if(id)void loadAnchor(id,kindMedia,key,request);
@@ -149,14 +151,17 @@
    <section class="panel studio-panel studio-privacy">
     <h3>{tr('step3')}</h3>
     <span class="field-title">{tr('privacy')}</span>
-    <label class="toggle-row"><input id="studio-names" type="checkbox" bind:checked={showNames}/><span>{tr('showNames')}{#if !showNames}<small>{tr('namesOff')}</small>{/if}</span></label>
-    <label class="toggle-row"><input id="studio-dates" type="checkbox" bind:checked={showDates}/><span>{tr('showDates')}{#if !showDates}<small>{tr('datesOff')}</small>{/if}</span></label>
+    <p class="small-note">{tr('privacyControlsHelp')}</p>
     <div class="privacy-list"><p>{tr('included')}</p><p>{tr('never')}</p></div>
     <p class="privacy-warn">{tr('privacyWarn')}</p>
    </section>
   </div>
   <section id="studio-preview-panel" class="studio-preview panel" aria-label={tr('preview')}>
     <div class="preview-title"><div><span class="hero-eyebrow">PREVIEW</span><h3>{tr('preview')}</h3></div><span class="preview-size">{dimensions[ratio].join(' × ')} px</span></div>
+    <div class="studio-preview-choices" role="group" aria-label={tr('privacy')}>
+      <label class="toggle-row"><input id="studio-names" type="checkbox" bind:checked={showNames}/><span>{tr('showNames')}<small>{tr(showNames?'namesOn':'namesOff')}</small></span></label>
+      <label class="toggle-row"><input id="studio-dates" type="checkbox" bind:checked={showDates}/><span>{tr('showDates')}{#if !showDates}<small>{tr('datesOff')}</small>{/if}</span></label>
+    </div>
     {#if anchorError===rootKey||loadError===queryKey&&queryKey}
      <div class="preview-placeholder" role="alert"><strong>{tr('loadError')}</strong><button class="outline-button compact" onclick={retry}>{tr('retry')}</button></div>
     {:else if anchor?.key!==rootKey}
@@ -228,6 +233,7 @@
  .privacy-list{font-size:11px;line-height:1.5;display:grid;gap:7px;color:var(--muted);overflow-wrap:anywhere}
  .privacy-warn{font-size:12px;line-height:1.5;background:var(--accent-bg);border-radius:8px;padding:11px;color:var(--ink);overflow-wrap:anywhere}
  .studio-preview{display:flex;flex-direction:column;gap:12px}
+ .studio-preview-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.studio-preview-choices .toggle-row{margin:0}
  .preview-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
  .preview-size{white-space:nowrap;background:var(--surface-muted);border-radius:20px;padding:6px 9px;font-size:11px;font-weight:650;color:var(--muted)}
  .canvas-stage{background:var(--surface-muted);border:1px solid var(--border);border-radius:12px;min-width:0;display:flex;align-items:center;justify-content:center;padding:12px}
@@ -244,7 +250,7 @@
  .save-area button{justify-content:center;min-height:42px}
  .save-area p[role=status]{font-size:12px;font-weight:650;color:var(--accent-text)}
  .studio-error,.save-area p.studio-error{color:var(--error);font-size:12px}
- @media(max-width:1100px){.studio-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.studio-panel,.studio-preview{padding:12px}.control-grid{grid-template-columns:1fr}.control-grid.dates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:1100px){.studio-preview-choices{grid-template-columns:1fr}.studio-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.studio-panel,.studio-preview{padding:12px}.control-grid{grid-template-columns:1fr}.control-grid.dates{grid-template-columns:repeat(2,minmax(0,1fr))}}
  @media(max-width:850px){.studio-jump{display:block;align-self:flex-start;flex:none;max-width:110px;overflow-wrap:anywhere;margin-left:auto;font-size:11px;font-weight:700;color:var(--hero-muted);padding:6px 8px;border:1px solid var(--hero-muted);border-radius:7px}.hero-chip{display:none}.studio-layout{grid-template-columns:minmax(0,1fr)}.studio-preview{order:1}.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-hero{padding:17px;gap:11px}.hero-sign{width:43px;height:43px;flex-basis:43px}}
  @media(max-width:480px){.studio-jump{max-width:80px}.studio-hero{padding:15px;gap:8px}.hero-sign{width:34px;height:34px;flex-basis:34px;padding:3px;gap:3px}.scope-info{grid-template-columns:1fr}.scope-info strong{margin-bottom:4px}.control-grid.dates{grid-template-columns:1fr}.preview-title{flex-wrap:wrap}.canvas-stage{padding:6px}.preview-size{font-size:10px}}
 </style>

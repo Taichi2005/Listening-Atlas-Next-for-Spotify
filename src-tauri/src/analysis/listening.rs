@@ -96,6 +96,41 @@ pub(super) fn midnight_jst(date: &str) -> Out<i64> {
     let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
     Ok((era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468) * 86400 - 32400)
 }
+/// Fixed JST wall-clock inputs from a local day drill. Never parse host time zones.
+/// Both endpoints are needed and a query uses the half-open interval [start,end).
+fn timestamp_jst(s: &str) -> Out<i64> {
+    let invalid = || "data.error.jstTimeRange".to_owned();
+    let b = s.as_bytes();
+    if b.len() != 19
+        || b[4] != b'-' || b[7] != b'-' || b[10] != b' '
+        || b[13] != b':' || b[16] != b':'
+        || b.iter().enumerate().any(|(i, v)| ![4,7,10,13,16].contains(&i) && !v.is_ascii_digit())
+    {
+        return Err(invalid());
+    }
+    let day = midnight_jst(&s[..10]).map_err(|_| invalid())?;
+    let hour = s[11..13].parse::<i64>().map_err(|_| invalid())?;
+    let minute = s[14..16].parse::<i64>().map_err(|_| invalid())?;
+    let second = s[17..19].parse::<i64>().map_err(|_| invalid())?;
+    if hour > 23 || minute > 59 || second > 59 {
+        return Err(invalid());
+    }
+    day.checked_add(hour * 3600 + minute * 60 + second).ok_or_else(invalid)
+}
+fn explicit_time_bounds(o: &Value) -> Out<Option<(i64, i64)>> {
+    let start = o.get("fromAt").filter(|v| !v.is_null());
+    let end = o.get("toAtExclusive").filter(|v| !v.is_null());
+    match (start, end) {
+        (None, None) => Ok(None),
+        (Some(Value::String(a)), Some(Value::String(b))) => {
+            let a = timestamp_jst(a)?;
+            let b = timestamp_jst(b)?;
+            if a >= b { return Err("data.error.jstTimeRange".into()); }
+            Ok(Some((a,b)))
+        }
+        _ => Err("data.error.jstTimeRange".into()),
+    }
+}
 #[derive(Default)]
 pub(super) struct Filters {
     pub(super) terms: Vec<String>,
@@ -139,6 +174,12 @@ impl Filters {
                 let p = f.arg(ts);
                 f.terms.push(format!("ts{op}{p}"));
             }
+        }
+        if let Some((a, b)) = explicit_time_bounds(o)? {
+            let lo = f.arg(a);
+            let hi = f.arg(b);
+            f.terms.push(format!("ts>={lo}"));
+            f.terms.push(format!("ts<{hi}"));
         }
         let media = choice(
             o,
